@@ -1,0 +1,2029 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mi Balance Personal — Control de Dinero y Deudas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .tab-active {
+      background-color: #0f172a;
+      color: #ffffff;
+    }
+    .fade-in {
+      animation: fadeIn 0.2s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-20 md:bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- AUTH VIEW -->
+  <div id="auth-view" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden fade-in">
+      <div class="p-6 sm:p-8 bg-slate-900 text-white">
+        <div class="flex items-center gap-3 mb-2">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center text-slate-950 font-bold">
+            <i data-lucide="wallet" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h1 class="text-xl font-bold tracking-tight">Mi Balance Personal</h1>
+            <p class="text-xs text-slate-300">Cuentas, dinero disponible y deudas en un solo lugar</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-6 sm:p-8">
+        <!-- Auth Tabs -->
+        <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl mb-6">
+          <button id="auth-tab-login" type="button" class="py-2 text-sm font-semibold rounded-lg transition bg-white text-slate-900 shadow-sm">
+            Iniciar sesión
+          </button>
+          <button id="auth-tab-register" type="button" class="py-2 text-sm font-semibold rounded-lg transition text-slate-600 hover:text-slate-900">
+            Crear cuenta
+          </button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form" class="space-y-4">
+          <div>
+            <label id="login-id-label" for="login-username" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Usuario</label>
+            <input id="login-username" type="text" required autocomplete="username" placeholder="Ej. carlos_perez"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm" />
+          </div>
+          <div>
+            <label for="login-password" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Contraseña</label>
+            <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm" />
+          </div>
+          <p id="login-error" class="hidden text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-lg p-2.5"></p>
+          <button type="submit" class="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl transition shadow-sm text-sm flex items-center justify-center gap-2">
+            <i data-lucide="log-in" class="w-4 h-4"></i>
+            Entrar a mi balance
+          </button>
+
+          <div class="pt-4 border-t border-slate-200">
+            <button id="demo-login-btn" type="button" class="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium rounded-xl transition text-xs flex items-center justify-center gap-2">
+              <i data-lucide="sparkles" class="w-4 h-4 text-emerald-600"></i>
+              Probar con cuenta demo (usuario: demo / clave: 1234)
+            </button>
+          </div>
+        </form>
+
+        <!-- Register Form -->
+        <form id="register-form" class="space-y-4 hidden">
+          <div>
+            <label for="reg-fullname" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Nombre completo</label>
+            <input id="reg-fullname" type="text" required placeholder="Ej. María López"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm" />
+          </div>
+          <div>
+            <label id="reg-id-label" for="reg-username" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Usuario</label>
+            <input id="reg-username" type="text" required autocomplete="username" placeholder="Ej. maria2026"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="reg-password" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Contraseña</label>
+              <input id="reg-password" type="password" required autocomplete="new-password" placeholder="Mínimo 6 caracteres"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm" />
+            </div>
+            <div>
+              <label for="reg-currency" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Moneda</label>
+              <select id="reg-currency" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm bg-white">
+                <option value="S/">Soles (S/)</option>
+                <option value="$">Dólares ($)</option>
+                <option value="€">Euros (€)</option>
+              </select>
+            </div>
+          </div>
+          <p id="reg-error" class="hidden text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-lg p-2.5"></p>
+          <button type="submit" class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl transition shadow-sm text-sm flex items-center justify-center gap-2">
+            <i data-lucide="user-plus" class="w-4 h-4"></i>
+            Crear cuenta gratis
+          </button>
+        </form>
+
+        <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+          <span id="auth-cloud-status" class="text-[11px] font-medium text-slate-500 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-slate-300"></span>
+            Modo local
+          </span>
+          <button id="btn-open-cloud-auth" type="button" class="text-[11px] font-semibold text-emerald-700 hover:underline flex items-center gap-1">
+            <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
+            Conectar nube (Supabase)
+          </button>
+        </div>
+
+        <p class="mt-3 text-[11px] text-center text-slate-500 leading-relaxed">
+          Conecta Supabase gratis para sincronizar tu celular y computadora en tiempo real.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- APP VIEW -->
+  <div id="app-view" class="hidden min-h-screen flex flex-col">
+    <!-- Top Navbar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="wallet" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">Mi Balance Personal</h1>
+            <p id="user-greeting" class="text-xs text-slate-500 truncate">Hola</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-open-cloud-app" type="button" title="Configurar sincronización en la nube (Supabase)"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition">
+            <span id="cloud-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="cloud-label" class="hidden sm:inline">Nube</span>
+          </button>
+          <button id="btn-export-data" type="button" title="Exportar respaldo JSON"
+            class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            Respaldo
+          </button>
+          <label for="input-import-data" title="Importar respaldo JSON"
+            class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            Restaurar
+          </label>
+          <input id="input-import-data" type="file" accept="application/json" class="hidden" />
+          <button id="btn-logout" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg transition">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span>Salir</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs (Desktop) -->
+      <div class="hidden md:block max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-100 bg-white">
+        <nav class="flex items-center gap-1.5 py-2 overflow-x-auto no-scrollbar">
+          <button type="button" data-tab="resumen" class="nav-tab tab-active px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 transition">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+            Balance General
+          </button>
+          <button type="button" data-tab="cuentas" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap flex items-center gap-1.5 transition">
+            <i data-lucide="landmark" class="w-4 h-4"></i>
+            Mis Cuentas
+          </button>
+          <button type="button" data-tab="cobrar" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap flex items-center gap-1.5 transition">
+            <i data-lucide="arrow-down-left" class="w-4 h-4"></i>
+            Quién me debe
+          </button>
+          <button type="button" data-tab="pagar" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap flex items-center gap-1.5 transition">
+            <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+            A quién le debo
+          </button>
+          <button type="button" data-tab="movimientos" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap flex items-center gap-1.5 transition">
+            <i data-lucide="history" class="w-4 h-4"></i>
+            Movimientos
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-6 space-y-6">
+
+      <!-- TAB 1: BALANCE GENERAL (RESUMEN) -->
+      <section id="panel-resumen" class="tab-panel space-y-6 fade-in">
+        <!-- KPI Summary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Dinero Actual</span>
+              <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <i data-lucide="banknote" class="w-4 h-4"></i>
+              </span>
+            </div>
+            <p id="kpi-disponible" class="text-2xl font-extrabold text-slate-900">S/ 0.00</p>
+            <p id="kpi-cuentas-count" class="text-xs text-slate-500 mt-1">En 0 cuentas</p>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Me Deben</span>
+              <span class="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
+                <i data-lucide="hand-coins" class="w-4 h-4"></i>
+              </span>
+            </div>
+            <p id="kpi-cobrar" class="text-2xl font-extrabold text-sky-700">S/ 0.00</p>
+            <p id="kpi-cobrar-count" class="text-xs text-slate-500 mt-1">0 personas pendientes</p>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Debo</span>
+              <span class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                <i data-lucide="receipt" class="w-4 h-4"></i>
+              </span>
+            </div>
+            <p id="kpi-pagar" class="text-2xl font-extrabold text-rose-700">S/ 0.00</p>
+            <p id="kpi-pagar-count" class="text-xs text-slate-500 mt-1">0 deudas pendientes</p>
+          </div>
+
+          <div class="bg-slate-900 text-white p-5 rounded-2xl shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-300 uppercase tracking-wider">Balance General</span>
+              <span class="w-8 h-8 rounded-lg bg-slate-800 text-emerald-400 flex items-center justify-center">
+                <i data-lucide="scale" class="w-4 h-4"></i>
+              </span>
+            </div>
+            <p id="kpi-neto" class="text-2xl font-extrabold text-white">S/ 0.00</p>
+            <p class="text-xs text-slate-400 mt-1">Disponible + Me deben - Debo</p>
+          </div>
+        </div>
+        <!-- Quick Actions -->
+        <div class="flex flex-wrap gap-2.5">
+          <button type="button" data-open-modal="modal-account" class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            Agregar cuenta
+          </button>
+          <button type="button" data-open-modal="modal-movement" class="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition">
+            <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+            Registrar ingreso / gasto
+          </button>
+          <button type="button" data-open-modal="modal-receivable" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition">
+            <i data-lucide="user-plus" class="w-4 h-4 text-sky-600"></i>
+            Alguien me debe
+          </button>
+          <button type="button" data-open-modal="modal-payable" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition">
+            <i data-lucide="credit-card" class="w-4 h-4 text-rose-600"></i>
+            Debo a alguien
+          </button>
+        </div>
+
+        <!-- Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <h2 class="text-sm font-bold text-slate-900 mb-1">¿Dónde está tu dinero?</h2>
+            <p class="text-xs text-slate-500 mb-4">Distribución actual por cuenta o billetera</p>
+            <div class="relative h-64">
+              <canvas id="chart-accounts"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <h2 class="text-sm font-bold text-slate-900 mb-1">Comparativa de Balance</h2>
+            <p class="text-xs text-slate-500 mb-4">Efectivo disponible vs. Por cobrar vs. Por pagar</p>
+            <div class="relative h-64">
+              <canvas id="chart-balance"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resumen rápido de cuentas y deudas -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900">Tus Cuentas</h3>
+              <button type="button" data-jump-tab="cuentas" class="text-xs font-semibold text-emerald-600 hover:underline">Ver todas</button>
+            </div>
+            <div id="summary-accounts-list" class="space-y-2.5"></div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900">Pendientes por Cobrar</h3>
+              <button type="button" data-jump-tab="cobrar" class="text-xs font-semibold text-sky-600 hover:underline">Ver todos</button>
+            </div>
+            <div id="summary-receivables-list" class="space-y-2.5"></div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900">Pendientes por Pagar</h3>
+              <button type="button" data-jump-tab="pagar" class="text-xs font-semibold text-rose-600 hover:underline">Ver todos</button>
+            </div>
+            <div id="summary-payables-list" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: MIS CUENTAS -->
+      <section id="panel-cuentas" class="tab-panel hidden space-y-5 fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Cuentas donde tienes tu dinero</h2>
+            <p class="text-xs text-slate-500">Bancos, efectivo en mano, Yape, Plin u otras billeteras</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-open-modal="modal-transfer" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold rounded-xl transition">
+              <i data-lucide="repeat" class="w-4 h-4"></i>
+              Transferir entre cuentas
+            </button>
+            <button type="button" data-open-modal="modal-account" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              Nueva cuenta
+            </button>
+          </div>
+        </div>
+
+        <div id="accounts-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- TAB 3: QUIÉN ME DEBE -->
+      <section id="panel-cobrar" class="tab-panel hidden space-y-5 fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Quién me debe (Por Cobrar)</h2>
+            <p class="text-xs text-slate-500">Registra préstamos o ventas al crédito y marca cuando te paguen</p>
+          </div>
+          <button type="button" data-open-modal="modal-receivable" class="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-xl transition self-start sm:self-auto">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            Registrar quién me debe
+          </button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-white p-3 rounded-2xl border border-slate-200">
+          <div class="flex gap-1.5">
+            <button type="button" data-filter-rec="pendiente" class="rec-filter px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white">Pendientes</button>
+            <button type="button" data-filter-rec="pagado" class="rec-filter px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">Cobrados</button>
+            <button type="button" data-filter-rec="todos" class="rec-filter px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">Todos</button>
+          </div>
+          <input id="search-rec" type="text" placeholder="Buscar por persona o motivo..."
+            class="px-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 w-full sm:w-64" />
+        </div>
+
+        <div id="receivables-list" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 4: A QUIÉN LE DEBO -->
+      <section id="panel-pagar" class="tab-panel hidden space-y-5 fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">A quién le debo (Por Pagar)</h2>
+            <p class="text-xs text-slate-500">Lleva el control de tus préstamos, tarjetas o pagos pendientes</p>
+          </div>
+          <button type="button" data-open-modal="modal-payable" class="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl transition self-start sm:self-auto">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            Registrar deuda por pagar
+          </button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-white p-3 rounded-2xl border border-slate-200">
+          <div class="flex gap-1.5">
+            <button type="button" data-filter-pay="pendiente" class="pay-filter px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white">Pendientes</button>
+            <button type="button" data-filter-pay="pagado" class="pay-filter px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">Pagados</button>
+            <button type="button" data-filter-pay="todos" class="pay-filter px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">Todos</button>
+          </div>
+          <input id="search-pay" type="text" placeholder="Buscar acreedor o motivo..."
+            class="px-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500 w-full sm:w-64" />
+        </div>
+
+        <div id="payables-list" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 5: MOVIMIENTOS -->
+      <section id="panel-movimientos" class="tab-panel hidden space-y-5 fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Historial de Movimientos</h2>
+            <p class="text-xs text-slate-500">Ingresos, gastos, transferencias y pagos de deudas registrados</p>
+          </div>
+          <button type="button" data-open-modal="modal-movement" class="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition self-start sm:self-auto">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            Nuevo movimiento
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+          <div id="movements-list" class="divide-y divide-slate-100"></div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav aria-label="Navegación móvil" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
+      <div class="grid grid-cols-5 items-end px-1 pt-1.5 pb-2">
+        <button type="button" data-tab="cuentas" class="mobile-nav-tab flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold text-slate-500 transition">
+          <i data-lucide="landmark" class="w-5 h-5"></i>
+          <span class="truncate max-w-full px-0.5">Cuentas</span>
+        </button>
+        <button type="button" data-tab="cobrar" class="mobile-nav-tab flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold text-slate-500 transition">
+          <i data-lucide="arrow-down-left" class="w-5 h-5"></i>
+          <span class="truncate max-w-full px-0.5">Me deben</span>
+        </button>
+        <button type="button" data-tab="resumen" class="mobile-nav-tab mobile-nav-center flex flex-col items-center justify-center gap-0.5 -mt-5 transition">
+          <span class="mobile-center-pill w-12 h-12 rounded-2xl bg-slate-900 text-white shadow-lg flex items-center justify-center border-4 border-slate-50 transition">
+            <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+          </span>
+          <span class="text-[10px] font-bold text-slate-900">Balance</span>
+        </button>
+        <button type="button" data-tab="pagar" class="mobile-nav-tab flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold text-slate-500 transition">
+          <i data-lucide="arrow-up-right" class="w-5 h-5"></i>
+          <span class="truncate max-w-full px-0.5">Le debo</span>
+        </button>
+        <button type="button" data-tab="movimientos" class="mobile-nav-tab flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold text-slate-500 transition">
+          <i data-lucide="history" class="w-5 h-5"></i>
+          <span class="truncate max-w-full px-0.5">Historial</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- MODALS -->
+  <!-- Modal: Nueva / Editar Cuenta -->
+  <div id="modal-account" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="modal-account-title" class="text-base font-bold text-slate-900">Nueva cuenta</h3>
+        <button type="button" data-close-modal="modal-account" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-account" class="space-y-4">
+        <input type="hidden" id="acc-id" />
+        <div>
+          <label for="acc-name" class="block text-xs font-semibold text-slate-700 mb-1">Nombre de la cuenta</label>
+          <input id="acc-name" type="text" required placeholder="Ej. BCP Soles, Yape, Efectivo"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label for="acc-type" class="block text-xs font-semibold text-slate-700 mb-1">Tipo</label>
+          <select id="acc-type" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="Banco">Cuenta Bancaria</option>
+            <option value="Billetera">Billetera Digital (Yape / Plin)</option>
+            <option value="Efectivo">Efectivo en mano</option>
+            <option value="Ahorros">Fondo / Ahorros</option>
+          </select>
+        </div>
+        <div>
+          <label for="acc-balance" class="block text-xs font-semibold text-slate-700 mb-1">Saldo actual</label>
+          <input id="acc-balance" type="number" step="0.01" min="0" required placeholder="0.00"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modal-account" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">Guardar cuenta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Transferir entre cuentas -->
+  <div id="modal-transfer" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-slate-900">Transferir entre mis cuentas</h3>
+        <button type="button" data-close-modal="modal-transfer" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-transfer" class="space-y-4">
+        <div>
+          <label for="tr-from" class="block text-xs font-semibold text-slate-700 mb-1">Cuenta origen</label>
+          <select id="tr-from" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white"></select>
+        </div>
+        <div>
+          <label for="tr-to" class="block text-xs font-semibold text-slate-700 mb-1">Cuenta destino</label>
+          <select id="tr-to" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white"></select>
+        </div>
+        <div>
+          <label for="tr-amount" class="block text-xs font-semibold text-slate-700 mb-1">Monto a transferir</label>
+          <input id="tr-amount" type="number" step="0.01" min="0.01" required placeholder="0.00"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modal-transfer" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl">Transferir</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Registrar Ingreso / Gasto -->
+  <div id="modal-movement" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-slate-900">Registrar ingreso o gasto</h3>
+        <button type="button" data-close-modal="modal-movement" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-movement" class="space-y-4">
+        <div>
+          <label for="mov-type" class="block text-xs font-semibold text-slate-700 mb-1">Tipo de movimiento</label>
+          <select id="mov-type" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+            <option value="ingreso">Ingreso (+ suma a la cuenta)</option>
+            <option value="gasto">Gasto (- resta de la cuenta)</option>
+          </select>
+        </div>
+        <div>
+          <label for="mov-account" class="block text-xs font-semibold text-slate-700 mb-1">Cuenta</label>
+          <select id="mov-account" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white"></select>
+        </div>
+        <div>
+          <label for="mov-amount" class="block text-xs font-semibold text-slate-700 mb-1">Monto</label>
+          <input id="mov-amount" type="number" step="0.01" min="0.01" required placeholder="0.00"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label for="mov-desc" class="block text-xs font-semibold text-slate-700 mb-1">Descripción</label>
+          <input id="mov-desc" type="text" required placeholder="Ej. Sueldo, Venta, Compra de supermercado"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modal-movement" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl">Guardar movimiento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Quién me debe -->
+  <div id="modal-receivable" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-slate-900">Registrar quién me debe</h3>
+        <button type="button" data-close-modal="modal-receivable" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-receivable" class="space-y-4">
+        <div>
+          <label for="rec-person" class="block text-xs font-semibold text-slate-700 mb-1">Nombre de la persona o cliente</label>
+          <input id="rec-person" type="text" required placeholder="Ej. Juan Pérez"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="rec-amount" class="block text-xs font-semibold text-slate-700 mb-1">Monto total</label>
+            <input id="rec-amount" type="number" step="0.01" min="0.01" required placeholder="0.00"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label for="rec-due" class="block text-xs font-semibold text-slate-700 mb-1">Fecha límite (opcional)</label>
+            <input id="rec-due" type="date" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label for="rec-reason" class="block text-xs font-semibold text-slate-700 mb-1">Motivo / Concepto</label>
+          <input id="rec-reason" type="text" required placeholder="Ej. Préstamo en efectivo"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modal-receivable" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white rounded-xl">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: A quién le debo -->
+  <div id="modal-payable" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-slate-900">Registrar deuda por pagar</h3>
+        <button type="button" data-close-modal="modal-payable" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-payable" class="space-y-4">
+        <div>
+          <label for="pay-person" class="block text-xs font-semibold text-slate-700 mb-1">A quién le debes (Persona, banco o tienda)</label>
+          <input id="pay-person" type="text" required placeholder="Ej. Tarjeta Visa / Ana Torres"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="pay-amount" class="block text-xs font-semibold text-slate-700 mb-1">Monto total</label>
+            <input id="pay-amount" type="number" step="0.01" min="0.01" required placeholder="0.00"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label for="pay-due" class="block text-xs font-semibold text-slate-700 mb-1">Fecha límite (opcional)</label>
+            <input id="pay-due" type="date" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label for="pay-reason" class="block text-xs font-semibold text-slate-700 mb-1">Motivo / Concepto</label>
+          <input id="pay-reason" type="text" required placeholder="Ej. Cuota mensual, alquiler, préstamo"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modal-payable" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-xl">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Liquidar / Abonar Deuda -->
+  <div id="modal-settle" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="modal-settle-title" class="text-base font-bold text-slate-900">Registrar pago</h3>
+        <button type="button" data-close-modal="modal-settle" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-settle" class="space-y-4">
+        <input type="hidden" id="settle-kind" />
+        <input type="hidden" id="settle-id" />
+        <p id="settle-summary" class="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200"></p>
+        <div>
+          <label for="settle-amount" class="block text-xs font-semibold text-slate-700 mb-1">Monto a registrar</label>
+          <input id="settle-amount" type="number" step="0.01" min="0.01" required
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label for="settle-account" class="block text-xs font-semibold text-slate-700 mb-1">Cuenta asociada (opcional)</label>
+          <select id="settle-account" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white"></select>
+          <p class="text-[11px] text-slate-500 mt-1">Si eliges una cuenta, su saldo se actualizará automáticamente.</p>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modal-settle" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">Confirmar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Confirmar eliminación -->
+  <div id="modal-confirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl fade-in">
+      <h3 class="text-base font-bold text-slate-900 mb-2">¿Confirmar eliminación?</h3>
+      <p id="confirm-message" class="text-xs text-slate-600 mb-5">Esta acción no se puede deshacer.</p>
+      <div class="flex justify-end gap-2">
+        <button type="button" data-close-modal="modal-confirm" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+        <button id="btn-confirm-delete" type="button" class="px-4 py-2 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-xl">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Configurar Nube Supabase -->
+  <div id="modal-cloud" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl fade-in max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+            <i data-lucide="cloud" class="w-4 h-4"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-900">Sincronización en la Nube (Supabase)</h3>
+        </div>
+        <button type="button" data-close-modal="modal-cloud" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <p class="text-xs text-slate-600 mb-4 leading-relaxed">
+        Conecta tu proyecto gratuito de <strong>Supabase</strong> para guardar tu usuario y tu balance en la nube y verlos desde tu celular o PC.
+      </p>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-4">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-bold text-slate-700 uppercase">1. Ejecuta este SQL una sola vez en Supabase</span>
+          <button id="btn-copy-sql" type="button" class="text-[11px] font-semibold text-emerald-700 hover:underline">Copiar SQL</button>
+        </div>
+        <pre id="supabase-sql-code" class="text-[10px] text-slate-700 bg-white p-2.5 rounded-lg border border-slate-200 overflow-x-auto leading-relaxed">create table if not exists user_balances (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  full_name text not null,
+  currency text default 'S/',
+  data jsonb not null,
+  updated_at timestamptz default now()
+);
+
+alter table user_balances enable row level security;
+
+create policy "Solo el dueno ve su balance"
+  on user_balances for select using (auth.uid() = user_id);
+
+create policy "Solo el dueno crea su balance"
+  on user_balances for insert with check (auth.uid() = user_id);
+
+create policy "Solo el dueno actualiza su balance"
+  on user_balances for update using (auth.uid() = user_id);</pre>
+      </div>
+
+      <form id="form-cloud" class="space-y-3">
+        <div>
+          <label for="sb-url" class="block text-xs font-semibold text-slate-700 mb-1">2. Project URL (Supabase)</label>
+          <input id="sb-url" type="url" required placeholder="https://tu-proyecto.supabase.co"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label for="sb-key" class="block text-xs font-semibold text-slate-700 mb-1">3. Anon / Public Key</label>
+          <input id="sb-key" type="text" required placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <div class="flex gap-2">
+            <button id="btn-cloud-disconnect" type="button" class="hidden px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl">Desconectar</button>
+            <button id="btn-cloud-sync-now" type="button" class="hidden px-3 py-2 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-xl">Sincronizar ahora</button>
+          </div>
+          <div class="flex gap-2 ml-auto">
+            <button type="button" data-close-modal="modal-cloud" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cerrar</button>
+            <button type="submit" class="px-4 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">Guardar y conectar</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const memoryStorage = {};
+    const safeStorage = {
+      get(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch (e) {
+          return memoryStorage[key] || null;
+        }
+      },
+      set(key, val) {
+        try {
+          window.localStorage.setItem(key, val);
+        } catch (e) {
+          memoryStorage[key] = val;
+        }
+      },
+      remove(key) {
+        try {
+          window.localStorage.removeItem(key);
+        } catch (e) {
+          delete memoryStorage[key];
+        }
+      }
+    };
+
+    // Si deseas dejar tu Supabase fijo al subir a Netlify/GitHub, pega aquí tus claves:
+    const DEFAULT_SUPABASE_URL = 'https://dsgaqvylnyxudjdanmwo.supabase.co';
+    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_Hv9aKyM74GXRVuZiCmPEDQ_co7qJDqx';
+
+    const USERS_KEY = 'mbp_users_v1';
+    const CLOUD_CFG_KEY = 'mbp_cloud_cfg_v1';
+    let sbClient = null;
+
+    function getCloudConfig() {
+      if (DEFAULT_SUPABASE_URL && DEFAULT_SUPABASE_ANON_KEY) {
+        return { url: DEFAULT_SUPABASE_URL, key: DEFAULT_SUPABASE_ANON_KEY };
+      }
+      try {
+        const raw = safeStorage.get(CLOUD_CFG_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function initSupabase() {
+      const cfg = getCloudConfig();
+      if (cfg && cfg.url && cfg.key && typeof window.supabase !== 'undefined') {
+        try {
+          sbClient = window.supabase.createClient(cfg.url, cfg.key);
+        } catch (e) {
+          sbClient = null;
+        }
+      } else {
+        sbClient = null;
+      }
+      updateCloudIndicator();
+    }
+
+    function updateCloudIndicator() {
+      const connected = !!sbClient;
+      const authStatus = document.getElementById('auth-cloud-status');
+      const dot = document.getElementById('cloud-dot');
+      const label = document.getElementById('cloud-label');
+      const btnDisc = document.getElementById('btn-cloud-disconnect');
+      const btnSync = document.getElementById('btn-cloud-sync-now');
+
+      if (authStatus) {
+        authStatus.innerHTML = connected
+          ? '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Nube conectada'
+          : '<span class="w-2 h-2 rounded-full bg-slate-300"></span> Modo local';
+      }
+      if (dot) {
+        dot.className = connected ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-slate-400';
+      }
+      if (label) {
+        label.textContent = connected ? 'Nube activa' : 'Nube';
+      }
+      if (btnDisc) btnDisc.classList.toggle('hidden', !connected);
+      if (btnSync) btnSync.classList.toggle('hidden', !connected || !currentUser || currentUser.username === 'demo');
+
+      const loginLbl = document.getElementById('login-id-label');
+      const loginInp = document.getElementById('login-username');
+      const regLbl = document.getElementById('reg-id-label');
+      const regInp = document.getElementById('reg-username');
+      if (loginLbl && loginInp) {
+        loginLbl.textContent = connected ? 'Correo electrónico (Nube)' : 'Usuario';
+        loginInp.type = connected ? 'email' : 'text';
+        loginInp.placeholder = connected ? 'tu@correo.com' : 'Ej. carlos_perez';
+      }
+      if (regLbl && regInp) {
+        regLbl.textContent = connected ? 'Correo electrónico (Nube)' : 'Usuario';
+        regInp.type = connected ? 'email' : 'text';
+        regInp.placeholder = connected ? 'tu@correo.com' : 'Ej. maria2026';
+      }
+    }
+    const SESSION_KEY = 'mbp_session_v1';
+    const DATA_PREFIX = 'mbp_data_v1_';
+
+    let currentUser = null;
+    let appState = null;
+    let currentTab = 'resumen';
+    let recFilter = 'pendiente';
+    let payFilter = 'pendiente';
+    let chartAccounts = null;
+    let chartBalance = null;
+    let pendingDeleteAction = null;
+
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    function todayISO() {
+      const d = new Date();
+      return d.toISOString().split('T')[0];
+    }
+
+    function formatMoney(amount) {
+      const symbol = (currentUser && currentUser.currency) ? currentUser.currency : 'S/';
+      const num = Number(amount) || 0;
+      return `${symbol} ${num.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-900 text-white border-rose-700'
+        : 'bg-slate-900 text-white border-slate-700';
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs font-medium flex items-center justify-between gap-3 fade-in ${colors}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.remove();
+      }, 3200);
+    }
+
+    function ensureDemoUser() {
+      const users = getUsers();
+      if (!users.demo) {
+        users.demo = {
+          username: 'demo',
+          fullName: 'Usuario Demo',
+          passwordHash: btoa('1234'),
+          currency: 'S/'
+        };
+        saveUsers(users);
+        const demoData = {
+          accounts: [
+            { id: 'acc1', name: 'Efectivo en billetera', type: 'Efectivo', balance: 350.00, updatedAt: todayISO() },
+            { id: 'acc2', name: 'BCP Cuenta Soles', type: 'Banco', balance: 2450.00, updatedAt: todayISO() },
+            { id: 'acc3', name: 'Yape', type: 'Billetera', balance: 480.50, updatedAt: todayISO() },
+            { id: 'acc4', name: 'Fondo de Ahorros', type: 'Ahorros', balance: 1500.00, updatedAt: todayISO() }
+          ],
+          receivables: [
+            { id: 'rec1', person: 'Juan Pérez', amount: 250.00, paidAmount: 0, reason: 'Préstamo fin de semana', dueDate: '2026-12-20', status: 'pendiente' },
+            { id: 'rec2', person: 'Carla Mendoza', amount: 400.00, paidAmount: 150.00, reason: 'Venta de accesorios', dueDate: '2026-12-28', status: 'pendiente' }
+          ],
+          payables: [
+            { id: 'pay1', person: 'Tarjeta Interbank', amount: 620.00, paidAmount: 0, reason: 'Cuota mensual diciembre', dueDate: '2026-12-22', status: 'pendiente' },
+            { id: 'pay2', person: 'Luis Ramos', amount: 120.00, paidAmount: 0, reason: 'Cena grupal', dueDate: '', status: 'pendiente' }
+          ],
+          movements: [
+            { id: 'mov1', date: todayISO(), type: 'ingreso', description: 'Saldo inicial registrado', accountName: 'BCP Cuenta Soles', amount: 2450.00 }
+          ]
+        };
+        safeStorage.set(DATA_PREFIX + 'demo', JSON.stringify(demoData));
+      }
+    }
+
+    function getUsers() {
+      try {
+        return JSON.parse(safeStorage.get(USERS_KEY)) || {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveUsers(users) {
+      safeStorage.set(USERS_KEY, JSON.stringify(users));
+    }
+
+    function loadUserData(username) {
+      try {
+        const raw = safeStorage.get(DATA_PREFIX + username);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return {
+        accounts: [
+          { id: uid(), name: 'Efectivo', type: 'Efectivo', balance: 0, updatedAt: todayISO() }
+        ],
+        receivables: [],
+        payables: [],
+        movements: []
+      };
+    }
+
+    function saveUserData() {
+      if (!currentUser || !appState) return;
+      safeStorage.set(DATA_PREFIX + currentUser.username, JSON.stringify(appState));
+      if (sbClient && currentUser.id && currentUser.username !== 'demo') {
+        syncToCloud(currentUser, appState).catch(() => {});
+      }
+    }
+
+    async function syncToCloud(user, data) {
+      if (!sbClient || !user || !user.id || user.username === 'demo') return;
+      try {
+        const { error } = await sbClient
+          .from('user_balances')
+          .upsert({
+            user_id: user.id,
+            full_name: user.fullName,
+            currency: user.currency || 'S/',
+            data: data,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'user_id' });
+        if (error) throw error;
+      } catch (err) {
+        showToast('Guardado local (error al sincronizar nube)', 'error');
+      }
+    }
+
+    async function pullFromCloud(userId) {
+      if (!sbClient || !userId) return null;
+      try {
+        const { data, error } = await sbClient
+          .from('user_balances')
+          .select('*')
+          .eq('user_id', userId)
+          .maybeSingle();
+        if (error) throw error;
+        return data;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function loginUser(user) {
+      currentUser = user;
+      safeStorage.set(SESSION_KEY, user.username);
+      appState = loadUserData(user.username);
+      document.getElementById('auth-view').classList.add('hidden');
+      document.getElementById('app-view').classList.remove('hidden');
+      document.getElementById('user-greeting').textContent = `Hola, ${user.fullName} (@${user.username})`;
+      switchTab('resumen');
+      renderAll();
+    }
+
+    async function logoutUser() {
+      if (sbClient && currentUser && currentUser.id) {
+        try { await sbClient.auth.signOut(); } catch (e) {}
+      }
+      currentUser = null;
+      appState = null;
+      safeStorage.remove(SESSION_KEY);
+      document.getElementById('app-view').classList.add('hidden');
+      document.getElementById('auth-view').classList.remove('hidden');
+      document.getElementById('login-form').reset();
+      document.getElementById('login-error').classList.add('hidden');
+    }
+
+    document.getElementById('auth-tab-login').addEventListener('click', () => {
+      document.getElementById('login-form').classList.remove('hidden');
+      document.getElementById('register-form').classList.add('hidden');
+      document.getElementById('auth-tab-login').className = 'py-2 text-sm font-semibold rounded-lg transition bg-white text-slate-900 shadow-sm';
+      document.getElementById('auth-tab-register').className = 'py-2 text-sm font-semibold rounded-lg transition text-slate-600 hover:text-slate-900';
+    });
+
+    document.getElementById('auth-tab-register').addEventListener('click', () => {
+      document.getElementById('register-form').classList.remove('hidden');
+      document.getElementById('login-form').classList.add('hidden');
+      document.getElementById('auth-tab-register').className = 'py-2 text-sm font-semibold rounded-lg transition bg-white text-slate-900 shadow-sm';
+      document.getElementById('auth-tab-login').className = 'py-2 text-sm font-semibold rounded-lg transition text-slate-600 hover:text-slate-900';
+    });
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const identifier = document.getElementById('login-username').value.trim().toLowerCase();
+      const password = document.getElementById('login-password').value;
+      const errEl = document.getElementById('login-error');
+
+      if (sbClient && identifier !== 'demo') {
+        const { data: authData, error: authErr } = await sbClient.auth.signInWithPassword({
+          email: identifier,
+          password: password
+        });
+        if (authErr || !authData.user) {
+          errEl.textContent = (authErr && authErr.message) ? 'Correo o contraseña incorrectos (o falta confirmar tu correo).' : 'No se pudo iniciar sesión.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        const sbUser = authData.user;
+        const meta = sbUser.user_metadata || {};
+        const cloudUser = {
+          id: sbUser.id,
+          username: sbUser.email,
+          fullName: meta.full_name || sbUser.email.split('@')[0],
+          currency: meta.currency || 'S/'
+        };
+        let remote = await pullFromCloud(sbUser.id);
+        if (!remote) {
+          const initialData = loadUserData(cloudUser.username);
+          await syncToCloud(cloudUser, initialData);
+          safeStorage.set(DATA_PREFIX + cloudUser.username, JSON.stringify(initialData));
+        } else {
+          cloudUser.fullName = remote.full_name || cloudUser.fullName;
+          cloudUser.currency = remote.currency || cloudUser.currency;
+          safeStorage.set(DATA_PREFIX + cloudUser.username, JSON.stringify(remote.data));
+        }
+        errEl.classList.add('hidden');
+        showToast('Sesión protegida iniciada desde Supabase');
+        loginUser(cloudUser);
+        return;
+      }
+
+      const passHash = btoa(password);
+      const users = getUsers();
+      const user = users[identifier];
+      if (!user || user.passwordHash !== passHash) {
+        errEl.textContent = 'Usuario o contraseña incorrectos.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      loginUser(user);
+    });
+
+    document.getElementById('demo-login-btn').addEventListener('click', () => {
+      const users = getUsers();
+      loginUser(users.demo);
+    });
+
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fullName = document.getElementById('reg-fullname').value.trim();
+      const identifier = document.getElementById('reg-username').value.trim().toLowerCase().replace(/\s+/g, '');
+      const password = document.getElementById('reg-password').value;
+      const currency = document.getElementById('reg-currency').value;
+      const errEl = document.getElementById('reg-error');
+
+      if (sbClient) {
+        if (password.length < 6) {
+          errEl.textContent = 'En modo nube, la contraseña debe tener al menos 6 caracteres.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        const { data: signUpData, error: signUpErr } = await sbClient.auth.signUp({
+          email: identifier,
+          password: password,
+          options: { data: { full_name: fullName, currency: currency } }
+        });
+        if (signUpErr) {
+          errEl.textContent = signUpErr.message || 'No se pudo crear la cuenta en Supabase.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        errEl.classList.add('hidden');
+        if (signUpData.session && signUpData.user) {
+          const newUser = {
+            id: signUpData.user.id,
+            username: signUpData.user.email,
+            fullName,
+            currency
+          };
+          const initialData = loadUserData(newUser.username);
+          await syncToCloud(newUser, initialData);
+          showToast('¡Cuenta protegida creada en Supabase!');
+          loginUser(newUser);
+        } else {
+          showToast('Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.');
+          document.getElementById('auth-tab-login').click();
+        }
+        return;
+      }
+
+      if (password.length < 4) {
+        errEl.textContent = 'La contraseña debe tener al menos 4 caracteres.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      const users = getUsers();
+      if (users[identifier]) {
+        errEl.textContent = 'Ese nombre de usuario ya existe. Elige otro.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      const newUser = {
+        username: identifier,
+        fullName,
+        passwordHash: btoa(password),
+        currency
+      };
+      users[identifier] = newUser;
+      saveUsers(users);
+      showToast('¡Cuenta local creada con éxito!');
+      loginUser(newUser);
+    });
+
+    document.getElementById('btn-logout').addEventListener('click', logoutUser);
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        if (btn.dataset.tab === tab) {
+          btn.classList.add('tab-active');
+          btn.classList.remove('text-slate-600', 'hover:bg-slate-100');
+        } else {
+          btn.classList.remove('tab-active');
+          btn.classList.add('text-slate-600', 'hover:bg-slate-100');
+        }
+      });
+      document.querySelectorAll('.mobile-nav-tab').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        if (btn.classList.contains('mobile-nav-center')) {
+          const pill = btn.querySelector('.mobile-center-pill');
+          if (pill) {
+            pill.className = isActive
+              ? 'mobile-center-pill w-12 h-12 rounded-2xl bg-emerald-600 text-white shadow-lg flex items-center justify-center border-4 border-slate-50 transition'
+              : 'mobile-center-pill w-12 h-12 rounded-2xl bg-slate-800 text-white shadow-md flex items-center justify-center border-4 border-slate-50 transition';
+          }
+          const lbl = btn.querySelector('span:last-child');
+          if (lbl) lbl.className = isActive ? 'text-[10px] font-bold text-emerald-700' : 'text-[10px] font-semibold text-slate-600';
+        } else {
+          btn.classList.toggle('text-emerald-700', isActive);
+          btn.classList.toggle('text-slate-500', !isActive);
+        }
+      });
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.add('hidden');
+      });
+      document.getElementById(`panel-${tab}`).classList.remove('hidden');
+      if (tab === 'resumen') {
+        renderCharts();
+      }
+    }
+
+    document.querySelectorAll('.nav-tab, .mobile-nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    document.querySelectorAll('[data-jump-tab]').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.jumpTab));
+    });
+
+    function openModal(id) {
+      if (id === 'modal-transfer' || id === 'modal-movement') {
+        populateAccountSelects();
+      }
+      if (id === 'modal-account' && !document.getElementById('acc-id').value) {
+        document.getElementById('modal-account-title').textContent = 'Nueva cuenta';
+        document.getElementById('form-account').reset();
+      }
+      const modal = document.getElementById(id);
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const modal = document.getElementById(id);
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      if (id === 'modal-account') {
+        document.getElementById('acc-id').value = '';
+      }
+    }
+
+    document.querySelectorAll('[data-open-modal]').forEach(btn => {
+      btn.addEventListener('click', () => openModal(btn.dataset.openModal));
+    });
+    document.querySelectorAll('[data-close-modal]').forEach(btn => {
+      btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+    });
+
+    function populateAccountSelects() {
+      const selects = ['tr-from', 'tr-to', 'mov-account'];
+      selects.forEach(selId => {
+        const sel = document.getElementById(selId);
+        sel.innerHTML = '';
+        appState.accounts.forEach(acc => {
+          const opt = document.createElement('option');
+          opt.value = acc.id;
+          opt.textContent = `${acc.name} (${formatMoney(acc.balance)})`;
+          sel.appendChild(opt);
+        });
+      });
+      if (appState.accounts.length > 1) {
+        document.getElementById('tr-to').selectedIndex = 1;
+      }
+    }
+
+    document.getElementById('form-account').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('acc-id').value;
+      const name = document.getElementById('acc-name').value.trim();
+      const type = document.getElementById('acc-type').value;
+      const balance = parseFloat(document.getElementById('acc-balance').value) || 0;
+
+      if (id) {
+        const acc = appState.accounts.find(a => a.id === id);
+        if (acc) {
+          const diff = balance - acc.balance;
+          acc.name = name;
+          acc.type = type;
+          acc.balance = balance;
+          acc.updatedAt = todayISO();
+          if (diff !== 0) {
+            appState.movements.unshift({
+              id: uid(),
+              date: todayISO(),
+              type: diff > 0 ? 'ingreso' : 'gasto',
+              description: `Ajuste manual de saldo (${name})`,
+              accountName: name,
+              amount: Math.abs(diff)
+            });
+          }
+          showToast('Cuenta actualizada');
+        }
+      } else {
+        appState.accounts.push({
+          id: uid(),
+          name,
+          type,
+          balance,
+          updatedAt: todayISO()
+        });
+        if (balance > 0) {
+          appState.movements.unshift({
+            id: uid(),
+            date: todayISO(),
+            type: 'ingreso',
+            description: `Apertura de cuenta ${name}`,
+            accountName: name,
+            amount: balance
+          });
+        }
+        showToast('Cuenta agregada');
+      }
+      saveUserData();
+      closeModal('modal-account');
+      renderAll();
+    });
+
+    document.getElementById('form-transfer').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fromId = document.getElementById('tr-from').value;
+      const toId = document.getElementById('tr-to').value;
+      const amount = parseFloat(document.getElementById('tr-amount').value);
+
+      if (fromId === toId) {
+        showToast('Elige dos cuentas diferentes', 'error');
+        return;
+      }
+      const fromAcc = appState.accounts.find(a => a.id === fromId);
+      const toAcc = appState.accounts.find(a => a.id === toId);
+      if (!fromAcc || !toAcc || amount <= 0) return;
+
+      if (fromAcc.balance < amount) {
+        showToast('Saldo insuficiente en la cuenta origen', 'error');
+        return;
+      }
+      fromAcc.balance -= amount;
+      fromAcc.updatedAt = todayISO();
+      toAcc.balance += amount;
+      toAcc.updatedAt = todayISO();
+
+      appState.movements.unshift({
+        id: uid(),
+        date: todayISO(),
+        type: 'transferencia',
+        description: `Transferencia: ${fromAcc.name} → ${toAcc.name}`,
+        accountName: `${fromAcc.name} / ${toAcc.name}`,
+        amount
+      });
+      saveUserData();
+      closeModal('modal-transfer');
+      document.getElementById('form-transfer').reset();
+      showToast('Transferencia realizada');
+      renderAll();
+    });
+
+    document.getElementById('form-movement').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const type = document.getElementById('mov-type').value;
+      const accId = document.getElementById('mov-account').value;
+      const amount = parseFloat(document.getElementById('mov-amount').value);
+      const desc = document.getElementById('mov-desc').value.trim();
+
+      const acc = appState.accounts.find(a => a.id === accId);
+      if (!acc || amount <= 0) return;
+
+      if (type === 'gasto' && acc.balance < amount) {
+        showToast('Saldo insuficiente en esa cuenta', 'error');
+        return;
+      }
+      acc.balance = type === 'ingreso' ? acc.balance + amount : acc.balance - amount;
+      acc.updatedAt = todayISO();
+
+      appState.movements.unshift({
+        id: uid(),
+        date: todayISO(),
+        type,
+        description: desc,
+        accountName: acc.name,
+        amount
+      });
+      saveUserData();
+      closeModal('modal-movement');
+      document.getElementById('form-movement').reset();
+      showToast(type === 'ingreso' ? 'Ingreso registrado' : 'Gasto registrado');
+      renderAll();
+    });
+
+    document.getElementById('form-receivable').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const person = document.getElementById('rec-person').value.trim();
+      const amount = parseFloat(document.getElementById('rec-amount').value);
+      const dueDate = document.getElementById('rec-due').value;
+      const reason = document.getElementById('rec-reason').value.trim();
+
+      appState.receivables.unshift({
+        id: uid(),
+        person,
+        amount,
+        paidAmount: 0,
+        reason,
+        dueDate,
+        status: 'pendiente'
+      });
+      saveUserData();
+      closeModal('modal-receivable');
+      document.getElementById('form-receivable').reset();
+      showToast('Cuenta por cobrar registrada');
+      renderAll();
+    });
+
+    document.getElementById('form-payable').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const person = document.getElementById('pay-person').value.trim();
+      const amount = parseFloat(document.getElementById('pay-amount').value);
+      const dueDate = document.getElementById('pay-due').value;
+      const reason = document.getElementById('pay-reason').value.trim();
+
+      appState.payables.unshift({
+        id: uid(),
+        person,
+        amount,
+        paidAmount: 0,
+        reason,
+        dueDate,
+        status: 'pendiente'
+      });
+      saveUserData();
+      closeModal('modal-payable');
+      document.getElementById('form-payable').reset();
+      showToast('Deuda por pagar registrada');
+      renderAll();
+    });
+
+    function openSettleModal(kind, id) {
+      const list = kind === 'receivable' ? appState.receivables : appState.payables;
+      const item = list.find(x => x.id === id);
+      if (!item) return;
+      const remaining = Math.max(0, item.amount - (item.paidAmount || 0));
+
+      document.getElementById('settle-kind').value = kind;
+      document.getElementById('settle-id').value = id;
+      document.getElementById('modal-settle-title').textContent = kind === 'receivable' ? 'Registrar cobro' : 'Registrar pago';
+      document.getElementById('settle-summary').textContent = `${item.person} — ${item.reason}. Pendiente: ${formatMoney(remaining)}`;
+      const amtInput = document.getElementById('settle-amount');
+      amtInput.value = remaining.toFixed(2);
+      amtInput.max = remaining.toFixed(2);
+
+      const accSel = document.getElementById('settle-account');
+      accSel.innerHTML = '<option value="">No modificar saldo de mis cuentas</option>';
+      appState.accounts.forEach(acc => {
+        const opt = document.createElement('option');
+        opt.value = acc.id;
+        opt.textContent = `${acc.name} (${formatMoney(acc.balance)})`;
+        accSel.appendChild(opt);
+      });
+      openModal('modal-settle');
+    }
+
+    document.getElementById('form-settle').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const kind = document.getElementById('settle-kind').value;
+      const id = document.getElementById('settle-id').value;
+      const payAmt = parseFloat(document.getElementById('settle-amount').value);
+      const accId = document.getElementById('settle-account').value;
+
+      const list = kind === 'receivable' ? appState.receivables : appState.payables;
+      const item = list.find(x => x.id === id);
+      if (!item || payAmt <= 0) return;
+
+      const remaining = item.amount - (item.paidAmount || 0);
+      const applied = Math.min(payAmt, remaining);
+
+      if (accId) {
+        const acc = appState.accounts.find(a => a.id === accId);
+        if (acc) {
+          if (kind === 'payable' && acc.balance < applied) {
+            showToast('Saldo insuficiente en la cuenta seleccionada', 'error');
+            return;
+          }
+          acc.balance = kind === 'receivable' ? acc.balance + applied : acc.balance - applied;
+          acc.updatedAt = todayISO();
+          appState.movements.unshift({
+            id: uid(),
+            date: todayISO(),
+            type: kind === 'receivable' ? 'ingreso' : 'gasto',
+            description: kind === 'receivable'
+              ? `Cobro a ${item.person} (${item.reason})`
+              : `Pago a ${item.person} (${item.reason})`,
+            accountName: acc.name,
+            amount: applied
+          });
+        }
+      }
+
+      item.paidAmount = (item.paidAmount || 0) + applied;
+      if (item.paidAmount >= item.amount - 0.001) {
+        item.paidAmount = item.amount;
+        item.status = 'pagado';
+      }
+
+      saveUserData();
+      closeModal('modal-settle');
+      showToast(kind === 'receivable' ? 'Cobro registrado' : 'Pago registrado');
+      renderAll();
+    });
+
+    function askDelete(message, action) {
+      document.getElementById('confirm-message').textContent = message;
+      pendingDeleteAction = action;
+      openModal('modal-confirm');
+    }
+
+    document.getElementById('btn-confirm-delete').addEventListener('click', () => {
+      if (pendingDeleteAction) {
+        pendingDeleteAction();
+        pendingDeleteAction = null;
+      }
+      closeModal('modal-confirm');
+    });
+
+    document.querySelectorAll('.rec-filter').forEach(btn => {
+      btn.addEventListener('click', () => {
+        recFilter = btn.dataset.filterRec;
+        document.querySelectorAll('.rec-filter').forEach(b => {
+          b.className = b === btn
+            ? 'rec-filter px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white'
+            : 'rec-filter px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100';
+        });
+        renderReceivables();
+      });
+    });
+    document.getElementById('search-rec').addEventListener('input', renderReceivables);
+
+    document.querySelectorAll('.pay-filter').forEach(btn => {
+      btn.addEventListener('click', () => {
+        payFilter = btn.dataset.filterPay;
+        document.querySelectorAll('.pay-filter').forEach(b => {
+          b.className = b === btn
+            ? 'pay-filter px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white'
+            : 'pay-filter px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100';
+        });
+        renderPayables();
+      });
+    });
+    document.getElementById('search-pay').addEventListener('input', renderPayables);
+
+    document.getElementById('btn-export-data').addEventListener('click', () => {
+      const payload = {
+        user: { username: currentUser.username, fullName: currentUser.fullName, currency: currentUser.currency },
+        data: appState,
+        exportedAt: new Date().toISOString()
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `respaldo_${currentUser.username}_${todayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Respaldo descargado');
+    });
+
+    document.getElementById('input-import-data').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed && parsed.data && Array.isArray(parsed.data.accounts)) {
+            appState = parsed.data;
+            saveUserData();
+            renderAll();
+            showToast('Respaldo restaurado correctamente');
+          } else {
+            showToast('Archivo de respaldo no válido', 'error');
+          }
+        } catch (err) {
+          showToast('Error al leer el archivo', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    function getTotals() {
+      const disponible = appState.accounts.reduce((sum, a) => sum + (Number(a.balance) || 0), 0);
+      const pendingRec = appState.receivables.filter(r => r.status === 'pendiente');
+      const cobrar = pendingRec.reduce((sum, r) => sum + Math.max(0, r.amount - (r.paidAmount || 0)), 0);
+      const pendingPay = appState.payables.filter(p => p.status === 'pendiente');
+      const pagar = pendingPay.reduce((sum, p) => sum + Math.max(0, p.amount - (p.paidAmount || 0)), 0);
+      const neto = disponible + cobrar - pagar;
+      return { disponible, cobrar, pagar, neto, pendingRecCount: pendingRec.length, pendingPayCount: pendingPay.length };
+    }
+
+    function renderKPIs() {
+      const t = getTotals();
+      document.getElementById('kpi-disponible').textContent = formatMoney(t.disponible);
+      document.getElementById('kpi-cuentas-count').textContent = `En ${appState.accounts.length} ${appState.accounts.length === 1 ? 'cuenta' : 'cuentas'}`;
+      document.getElementById('kpi-cobrar').textContent = formatMoney(t.cobrar);
+      document.getElementById('kpi-cobrar-count').textContent = `${t.pendingRecCount} ${t.pendingRecCount === 1 ? 'pendiente' : 'pendientes'}`;
+      document.getElementById('kpi-pagar').textContent = formatMoney(t.pagar);
+      document.getElementById('kpi-pagar-count').textContent = `${t.pendingPayCount} ${t.pendingPayCount === 1 ? 'pendiente' : 'pendientes'}`;
+      document.getElementById('kpi-neto').textContent = formatMoney(t.neto);
+    }
+
+    function renderSummaries() {
+      const accList = document.getElementById('summary-accounts-list');
+      if (appState.accounts.length === 0) {
+        accList.innerHTML = '<p class="text-xs text-slate-400">No tienes cuentas registradas.</p>';
+      } else {
+        accList.innerHTML = appState.accounts.slice(0, 4).map(a => `
+          <div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 last:border-0">
+            <div>
+              <p class="font-semibold text-slate-800">${escapeHtml(a.name)}</p>
+              <p class="text-[11px] text-slate-400">${escapeHtml(a.type)}</p>
+            </div>
+            <span class="font-bold text-slate-900">${formatMoney(a.balance)}</span>
+          </div>
+        `).join('');
+      }
+
+      const recList = document.getElementById('summary-receivables-list');
+      const pendRec = appState.receivables.filter(r => r.status === 'pendiente');
+      if (pendRec.length === 0) {
+        recList.innerHTML = '<p class="text-xs text-slate-400">Nadie te debe dinero ahora.</p>';
+      } else {
+        recList.innerHTML = pendRec.slice(0, 4).map(r => `
+          <div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 last:border-0">
+            <div>
+              <p class="font-semibold text-slate-800">${escapeHtml(r.person)}</p>
+              <p class="text-[11px] text-slate-400">${escapeHtml(r.reason)}</p>
+            </div>
+            <span class="font-bold text-sky-700">${formatMoney(r.amount - (r.paidAmount || 0))}</span>
+          </div>
+        `).join('');
+      }
+
+      const payList = document.getElementById('summary-payables-list');
+      const pendPay = appState.payables.filter(p => p.status === 'pendiente');
+      if (pendPay.length === 0) {
+        payList.innerHTML = '<p class="text-xs text-slate-400">No tienes deudas pendientes.</p>';
+      } else {
+        payList.innerHTML = pendPay.slice(0, 4).map(p => `
+          <div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 last:border-0">
+            <div>
+              <p class="font-semibold text-slate-800">${escapeHtml(p.person)}</p>
+              <p class="text-[11px] text-slate-400">${escapeHtml(p.reason)}</p>
+            </div>
+            <span class="font-bold text-rose-700">${formatMoney(p.amount - (p.paidAmount || 0))}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderAccounts() {
+      const grid = document.getElementById('accounts-grid');
+      if (appState.accounts.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white p-8 rounded-2xl border border-dashed border-slate-300 text-center">
+            <p class="text-sm font-semibold text-slate-700">Aún no tienes cuentas</p>
+            <p class="text-xs text-slate-500 mt-1">Agrega tu efectivo, banco o billetera digital para ver tu dinero.</p>
+          </div>`;
+        return;
+      }
+
+      grid.innerHTML = appState.accounts.map(acc => `
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-50 text-emerald-700">${escapeHtml(acc.type)}</span>
+              <span class="text-[11px] text-slate-400">Act: ${escapeHtml(acc.updatedAt || todayISO())}</span>
+            </div>
+            <h3 class="text-base font-bold text-slate-900">${escapeHtml(acc.name)}</h3>
+            <p class="text-2xl font-extrabold text-slate-900 mt-2">${formatMoney(acc.balance)}</p>
+          </div>
+          <div class="flex items-center gap-2 pt-3 border-t border-slate-100">
+            <button type="button" data-edit-acc="${acc.id}" class="flex-1 py-1.5 px-3 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg transition">
+              Editar saldo
+            </button>
+            <button type="button" data-del-acc="${acc.id}" class="py-1.5 px-3 text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg transition">
+              Eliminar
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      grid.querySelectorAll('[data-edit-acc]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const acc = appState.accounts.find(a => a.id === btn.dataset.editAcc);
+          if (!acc) return;
+          document.getElementById('modal-account-title').textContent = 'Editar cuenta';
+          document.getElementById('acc-id').value = acc.id;
+          document.getElementById('acc-name').value = acc.name;
+          document.getElementById('acc-type').value = acc.type;
+          document.getElementById('acc-balance').value = acc.balance;
+          openModal('modal-account');
+        });
+      });
+
+      grid.querySelectorAll('[data-del-acc]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.delAcc;
+          askDelete('¿Seguro que quieres eliminar esta cuenta?', () => {
+            appState.accounts = appState.accounts.filter(a => a.id !== id);
+            saveUserData();
+            showToast('Cuenta eliminada');
+            renderAll();
+          });
+        });
+      });
+    }
+
+    function renderReceivables() {
+      const container = document.getElementById('receivables-list');
+      const query = document.getElementById('search-rec').value.trim().toLowerCase();
+      const filtered = appState.receivables.filter(r => {
+        const matchStatus = recFilter === 'todos' || r.status === recFilter;
+        const matchQuery = !query || r.person.toLowerCase().includes(query) || r.reason.toLowerCase().includes(query);
+        return matchStatus && matchQuery;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white p-8 rounded-2xl border border-dashed border-slate-300 text-center">
+            <p class="text-sm font-semibold text-slate-700">No hay registros en esta vista</p>
+            <p class="text-xs text-slate-500 mt-1">Usa el botón superior para anotar cuando alguien te deba dinero.</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(r => {
+        const remaining = Math.max(0, r.amount - (r.paidAmount || 0));
+        const isPaid = r.status === 'pagado';
+        return `
+          <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="text-sm sm:text-base font-bold text-slate-900">${escapeHtml(r.person)}</h3>
+                <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full ${isPaid ? 'bg-emerald-100 text-emerald-700' : 'bg-sky-100 text-sky-700'}">
+                  ${isPaid ? 'Cobrado' : 'Pendiente'}
+                </span>
+              </div>
+              <p class="text-xs text-slate-600">${escapeHtml(r.reason)}</p>
+              <p class="text-[11px] text-slate-400">
+                Total: ${formatMoney(r.amount)} ${r.paidAmount > 0 ? `• Abonado: ${formatMoney(r.paidAmount)}` : ''} ${r.dueDate ? `• Límite: ${escapeHtml(r.dueDate)}` : ''}
+              </p>
+            </div>
+            <div class="flex items-center justify-between sm:justify-end gap-3">
+              <div class="text-left sm:text-right">
+                <p class="text-[11px] text-slate-400 uppercase font-semibold">${isPaid ? 'Total cobrado' : 'Por cobrar'}</p>
+                <p class="text-lg font-extrabold ${isPaid ? 'text-emerald-600' : 'text-sky-700'}">${formatMoney(isPaid ? r.amount : remaining)}</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                ${!isPaid ? `<button type="button" data-settle-rec="${r.id}" class="px-3 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition">Cobrar</button>` : ''}
+                <button type="button" data-del-rec="${r.id}" class="p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition" title="Eliminar">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+
+      container.querySelectorAll('[data-settle-rec]').forEach(btn => {
+        btn.addEventListener('click', () => openSettleModal('receivable', btn.dataset.settleRec));
+      });
+      container.querySelectorAll('[data-del-rec]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.delRec;
+          askDelete('¿Eliminar este registro de cobro?', () => {
+            appState.receivables = appState.receivables.filter(x => x.id !== id);
+            saveUserData();
+            showToast('Registro eliminado');
+            renderAll();
+          });
+        });
+      });
+      lucide.createIcons();
+    }
+
+    function renderPayables() {
+      const container = document.getElementById('payables-list');
+      const query = document.getElementById('search-pay').value.trim().toLowerCase();
+      const filtered = appState.payables.filter(p => {
+        const matchStatus = payFilter === 'todos' || p.status === payFilter;
+        const matchQuery = !query || p.person.toLowerCase().includes(query) || p.reason.toLowerCase().includes(query);
+        return matchStatus && matchQuery;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white p-8 rounded-2xl border border-dashed border-slate-300 text-center">
+            <p class="text-sm font-semibold text-slate-700">No hay deudas en esta vista</p>
+            <p class="text-xs text-slate-500 mt-1">¡Excelente! Si necesitas anotar una deuda por pagar, usa el botón superior.</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(p => {
+        const remaining = Math.max(0, p.amount - (p.paidAmount || 0));
+        const isPaid = p.status === 'pagado';
+        return `
+          <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="text-sm sm:text-base font-bold text-slate-900">${escapeHtml(p.person)}</h3>
+                <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full ${isPaid ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+                  ${isPaid ? 'Pagado' : 'Pendiente'}
+                </span>
+              </div>
+              <p class="text-xs text-slate-600">${escapeHtml(p.reason)}</p>
+              <p class="text-[11px] text-slate-400">
+                Total: ${formatMoney(p.amount)} ${p.paidAmount > 0 ? `• Abonado: ${formatMoney(p.paidAmount)}` : ''} ${p.dueDate ? `• Límite: ${escapeHtml(p.dueDate)}` : ''}
+              </p>
+            </div>
+            <div class="flex items-center justify-between sm:justify-end gap-3">
+              <div class="text-left sm:text-right">
+                <p class="text-[11px] text-slate-400 uppercase font-semibold">${isPaid ? 'Total pagado' : 'Por pagar'}</p>
+                <p class="text-lg font-extrabold ${isPaid ? 'text-emerald-600' : 'text-rose-700'}">${formatMoney(isPaid ? p.amount : remaining)}</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                ${!isPaid ? `<button type="button" data-settle-pay="${p.id}" class="px-3 py-1.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-lg transition">Pagar</button>` : ''}
+                <button type="button" data-del-pay="${p.id}" class="p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition" title="Eliminar">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+
+      container.querySelectorAll('[data-settle-pay]').forEach(btn => {
+        btn.addEventListener('click', () => openSettleModal('payable', btn.dataset.settlePay));
+      });
+      container.querySelectorAll('[data-del-pay]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.delPay;
+          askDelete('¿Eliminar esta deuda por pagar?', () => {
+            appState.payables = appState.payables.filter(x => x.id !== id);
+            saveUserData();
+            showToast('Deuda eliminada');
+            renderAll();
+          });
+        });
+      });
+      lucide.createIcons();
+    }
+
+    function renderMovements() {
+      const container = document.getElementById('movements-list');
+      if (appState.movements.length === 0) {
+        container.innerHTML = '<p class="p-6 text-center text-xs text-slate-500">Aún no hay movimientos registrados.</p>';
+        return;
+      }
+
+      container.innerHTML = appState.movements.slice(0, 50).map(m => {
+        const badge = m.type === 'ingreso'
+          ? 'bg-emerald-50 text-emerald-700'
+          : m.type === 'gasto'
+            ? 'bg-rose-50 text-rose-700'
+            : 'bg-slate-100 text-slate-700';
+        const sign = m.type === 'ingreso' ? '+' : m.type === 'gasto' ? '-' : '';
+        const amtColor = m.type === 'ingreso' ? 'text-emerald-700' : m.type === 'gasto' ? 'text-rose-700' : 'text-slate-800';
+        return `
+          <div class="p-4 flex items-center justify-between gap-4 hover:bg-slate-50 transition">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 mb-0.5">
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${badge}">${escapeHtml(m.type)}</span>
+                <span class="text-[11px] text-slate-400">${escapeHtml(m.date)}</span>
+              </div>
+              <p class="text-xs sm:text-sm font-semibold text-slate-900 truncate">${escapeHtml(m.description)}</p>
+              <p class="text-[11px] text-slate-500">${escapeHtml(m.accountName)}</p>
+            </div>
+            <span class="text-sm font-bold whitespace-nowrap ${amtColor}">${sign}${formatMoney(m.amount)}</span>
+          </div>`;
+      }).join('');
+    }
+
+    function renderCharts() {
+      if (typeof Chart === 'undefined') return;
+      const ctxAcc = document.getElementById('chart-accounts').getContext('2d');
+      const ctxBal = document.getElementById('chart-balance').getContext('2d');
+
+      if (chartAccounts) chartAccounts.destroy();
+      if (chartBalance) chartBalance.destroy();
+
+      const labels = appState.accounts.map(a => a.name);
+      const values = appState.accounts.map(a => Number(a.balance) || 0);
+      const colors = ['#10b981', '#0f172a', '#0284c7', '#f59e0b', '#8b5cf6', '#ec4899'];
+
+      chartAccounts = new Chart(ctxAcc, {
+        type: 'doughnut',
+        data: {
+          labels: labels.length ? labels : ['Sin cuentas'],
+          datasets: [{
+            data: values.length && values.some(v => v > 0) ? values : [1],
+            backgroundColor: values.length && values.some(v => v > 0) ? colors.slice(0, labels.length) : ['#e2e8f0'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+          }
+        }
+      });
+
+      const t = getTotals();
+      chartBalance = new Chart(ctxBal, {
+        type: 'bar',
+        data: {
+          labels: ['Dinero Actual', 'Me Deben', 'Debo', 'Balance Neto'],
+          datasets: [{
+            label: 'Monto',
+            data: [t.disponible, t.cobrar, t.pagar, t.neto],
+            backgroundColor: ['#10b981', '#0284c7', '#e11d48', '#0f172a'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderAll() {
+      renderKPIs();
+      renderSummaries();
+      renderAccounts();
+      renderReceivables();
+      renderPayables();
+      renderMovements();
+      if (currentTab === 'resumen') {
+        renderCharts();
+      }
+      if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+      }
+    }
+
+    function openCloudModal() {
+      const cfg = getCloudConfig();
+      document.getElementById('sb-url').value = (cfg && cfg.url) ? cfg.url : '';
+      document.getElementById('sb-key').value = (cfg && cfg.key) ? cfg.key : '';
+      updateCloudIndicator();
+      openModal('modal-cloud');
+    }
+
+    document.getElementById('btn-open-cloud-auth').addEventListener('click', openCloudModal);
+    document.getElementById('btn-open-cloud-app').addEventListener('click', openCloudModal);
+
+    document.getElementById('btn-copy-sql').addEventListener('click', () => {
+      const sql = document.getElementById('supabase-sql-code').textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(sql).then(() => showToast('SQL copiado al portapapeles')).catch(() => fallbackCopy(sql));
+      } else {
+        fallbackCopy(sql);
+      }
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('SQL copiado al portapapeles');
+      } catch (e) {
+        showToast('No se pudo copiar automáticamente', 'error');
+      }
+      ta.remove();
+    }
+
+    document.getElementById('form-cloud').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const url = document.getElementById('sb-url').value.trim().replace(/\/$/, '');
+      const key = document.getElementById('sb-key').value.trim();
+      safeStorage.set(CLOUD_CFG_KEY, JSON.stringify({ url, key }));
+      initSupabase();
+      if (!sbClient) {
+        showToast('No se pudo inicializar Supabase', 'error');
+        return;
+      }
+      try {
+        const { error } = await sbClient.from('user_balances').select('user_id').limit(1);
+        if (error) throw error;
+        if (currentUser && currentUser.username !== 'demo' && appState) {
+          await syncToCloud(currentUser, appState);
+        }
+        showToast('¡Nube Supabase conectada!');
+        closeModal('modal-cloud');
+      } catch (err) {
+        showToast('Conectado, verifica que hayas ejecutado el SQL de la tabla', 'error');
+      }
+    });
+
+    document.getElementById('btn-cloud-disconnect').addEventListener('click', () => {
+      safeStorage.remove(CLOUD_CFG_KEY);
+      initSupabase();
+      showToast('Nube desconectada (modo local)');
+      closeModal('modal-cloud');
+    });
+
+    document.getElementById('btn-cloud-sync-now').addEventListener('click', async () => {
+      if (!sbClient || !currentUser || !currentUser.id || currentUser.username === 'demo') return;
+      const remote = await pullFromCloud(currentUser.id);
+      if (remote && remote.data) {
+        appState = remote.data;
+        safeStorage.set(DATA_PREFIX + currentUser.username, JSON.stringify(appState));
+        renderAll();
+        showToast('Datos actualizados desde la nube');
+      } else {
+        await syncToCloud(currentUser, appState);
+        showToast('Datos subidos a la nube');
+      }
+    });
+
+    initSupabase();
+    ensureDemoUser();
+
+    (async function restoreCloudSession() {
+      if (!sbClient) return;
+      try {
+        const { data } = await sbClient.auth.getSession();
+        if (data && data.session && data.session.user) {
+          const sbUser = data.session.user;
+          const meta = sbUser.user_metadata || {};
+          const cloudUser = {
+            id: sbUser.id,
+            username: sbUser.email,
+            fullName: meta.full_name || sbUser.email.split('@')[0],
+            currency: meta.currency || 'S/'
+          };
+          const remote = await pullFromCloud(sbUser.id);
+          if (remote && remote.data) {
+            cloudUser.fullName = remote.full_name || cloudUser.fullName;
+            cloudUser.currency = remote.currency || cloudUser.currency;
+            safeStorage.set(DATA_PREFIX + cloudUser.username, JSON.stringify(remote.data));
+          }
+          loginUser(cloudUser);
+        }
+      } catch (e) {}
+    })();
+    const savedUsername = safeStorage.get(SESSION_KEY);
+    const allUsers = getUsers();
+    if (savedUsername && allUsers[savedUsername]) {
+      loginUser(allUsers[savedUsername]);
+    } else if (typeof lucide !== 'undefined') {
+      lucide.createIcons();
+    }
+  </script>
+</body>
+</html>
