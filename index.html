@@ -650,10 +650,16 @@
           <select id="pay-card-account" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white"></select>
         </div>
         <div>
-          <label for="pay-card-amount" class="block text-xs font-semibold text-slate-700 mb-1">Monto a pagar</label>
+          <label for="pay-card-amount" class="block text-xs font-semibold text-slate-700 mb-1">Monto pagado al banco</label>
           <input id="pay-card-amount" type="number" step="0.01" min="0.01" required
             class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
-          <p class="text-[11px] text-slate-500 mt-1">Se descontará de tu cuenta y bajará tu deuda sin duplicar gastos en el Dashboard.</p>
+          <p class="text-[11px] text-slate-500 mt-1">Se descontará de tu cuenta y bajará tu deuda sin duplicar consumos en el Dashboard.</p>
+        </div>
+        <div>
+          <label for="pay-card-new-used" class="block text-xs font-semibold text-slate-700 mb-1">Nueva deuda utilizada según tu banco (opcional)</label>
+          <input id="pay-card-new-used" type="number" step="0.01" min="0" placeholder="Ej: 0.00 (si pagaste todo) o saldo pendiente"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          <p class="text-[11px] text-slate-500 mt-1">Si hubo intereses o seguro de desgravamen, pon cuánto queda de deuda en tu banco: la diferencia irá como gasto al Dashboard.</p>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" data-close-modal="modal-pay-card" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
@@ -779,20 +785,21 @@
 
   <!-- Modal: A quién le debo -->
   <div id="modal-payable" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl fade-in">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl fade-in max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between mb-4">
-        <h3 class="text-base font-bold text-slate-900">Registrar deuda por pagar</h3>
+        <h3 id="modal-payable-title" class="text-base font-bold text-slate-900">Registrar deuda por pagar</h3>
         <button type="button" data-close-modal="modal-payable" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form id="form-payable" class="space-y-4">
+        <input type="hidden" id="pay-id" />
         <div>
-          <label for="pay-person" class="block text-xs font-semibold text-slate-700 mb-1">A quién le debes (Persona, banco o tienda)</label>
-          <input id="pay-person" type="text" required placeholder="Ej. Tarjeta Visa / Ana Torres"
+          <label for="pay-person" class="block text-xs font-semibold text-slate-700 mb-1">A quién le debes (Persona o entidad)</label>
+          <input id="pay-person" type="text" required placeholder="Ej. Ana Torres / Tienda"
             class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label for="pay-amount" class="block text-xs font-semibold text-slate-700 mb-1">Monto total</label>
+            <label for="pay-amount" class="block text-xs font-semibold text-slate-700 mb-1">Monto</label>
             <input id="pay-amount" type="number" step="0.01" min="0.01" required placeholder="0.00"
               class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
           </div>
@@ -803,7 +810,7 @@
         </div>
         <div>
           <label for="pay-reason" class="block text-xs font-semibold text-slate-700 mb-1">Motivo / Concepto</label>
-          <input id="pay-reason" type="text" required placeholder="Ej. Cuota mensual, alquiler, préstamo"
+          <input id="pay-reason" type="text" required placeholder="Ej. Almuerzo, préstamo personal, alquiler"
             class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
         </div>
         <div class="flex justify-end gap-2 pt-2">
@@ -1434,6 +1441,10 @@ create policy "Solo el dueno actualiza su balance"
         document.getElementById('form-card').reset();
         document.getElementById('card-used').value = '0';
       }
+      if (id === 'modal-payable' && !document.getElementById('pay-id').value) {
+        document.getElementById('modal-payable-title').textContent = 'Registrar deuda por pagar';
+        document.getElementById('form-payable').reset();
+      }
       const modal = document.getElementById(id);
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -1448,6 +1459,9 @@ create policy "Solo el dueno actualiza su balance"
       }
       if (id === 'modal-card') {
         document.getElementById('card-id').value = '';
+      }
+      if (id === 'modal-payable') {
+        document.getElementById('pay-id').value = '';
       }
     }
 
@@ -1736,7 +1750,8 @@ create policy "Solo el dueno actualiza su balance"
       document.getElementById('pay-card-summary').textContent = `${card.name} — Deuda actual: ${formatMoney(card.used)}`;
       const amtEl = document.getElementById('pay-card-amount');
       amtEl.value = Number(card.used).toFixed(2);
-      amtEl.max = Number(card.used).toFixed(2);
+      amtEl.removeAttribute('max');
+      document.getElementById('pay-card-new-used').value = '';
 
       const sel = document.getElementById('pay-card-account');
       sel.innerHTML = '';
@@ -1754,19 +1769,69 @@ create policy "Solo el dueno actualiza su balance"
       const cardId = document.getElementById('pay-card-id').value;
       const accId = document.getElementById('pay-card-account').value;
       const amount = parseFloat(document.getElementById('pay-card-amount').value);
+      const newUsedRaw = document.getElementById('pay-card-new-used').value.trim();
 
       const card = (appState.creditCards || []).find(c => c.id === cardId);
       const acc = appState.accounts.find(a => a.id === accId);
-      if (!card || !acc || amount <= 0) return;
+      if (!card || !acc || isNaN(amount) || amount <= 0) return;
 
-      if (acc.balance < amount) {
+      const currentUsed = Number(card.used) || 0;
+
+      if (newUsedRaw !== '') {
+        const newUsed = Math.max(0, parseFloat(newUsedRaw));
+        if (isNaN(newUsed)) {
+          showToast('Ingresa un saldo válido', 'error');
+          return;
+        }
+        if (acc.balance < amount) {
+          showToast('Saldo insuficiente en la cuenta seleccionada', 'error');
+          return;
+        }
+        const capitalPaid = Math.max(0, currentUsed - newUsed);
+        const extraCharges = Math.max(0, amount - capitalPaid);
+
+        acc.balance -= amount;
+        acc.updatedAt = todayISO();
+        card.used = newUsed;
+        card.updatedAt = todayISO();
+
+        if (capitalPaid > 0) {
+          appState.movements.unshift({
+            id: uid(),
+            date: todayISO(),
+            type: 'pago_tarjeta',
+            category: 'Pago de tarjeta',
+            description: `Pago capital ${card.name}`,
+            accountName: `${acc.name} → ${card.name}`,
+            amount: Number(capitalPaid.toFixed(2))
+          });
+        }
+        if (extraCharges > 0.009) {
+          appState.movements.unshift({
+            id: uid(),
+            date: todayISO(),
+            type: 'gasto',
+            category: 'Intereses / Seguros',
+            description: `Intereses / desgravamen — ${card.name}`,
+            accountName: acc.name,
+            amount: Number(extraCharges.toFixed(2))
+          });
+        }
+        saveUserData();
+        closeModal('modal-pay-card');
+        showToast(extraCharges > 0.009 ? 'Pago registrado (capital + intereses/seguro)' : 'Pago de tarjeta registrado');
+        renderAll();
+        return;
+      }
+
+      const applied = Math.min(amount, currentUsed);
+      if (acc.balance < applied) {
         showToast('Saldo insuficiente en la cuenta seleccionada', 'error');
         return;
       }
-      const applied = Math.min(amount, Number(card.used) || 0);
       acc.balance -= applied;
       acc.updatedAt = todayISO();
-      card.used = Math.max(0, (Number(card.used) || 0) - applied);
+      card.used = Math.max(0, currentUsed - applied);
       card.updatedAt = todayISO();
 
       appState.movements.unshift({
@@ -1831,24 +1896,36 @@ create policy "Solo el dueno actualiza su balance"
 
     document.getElementById('form-payable').addEventListener('submit', (e) => {
       e.preventDefault();
+      const id = document.getElementById('pay-id').value;
       const person = document.getElementById('pay-person').value.trim();
       const amount = parseFloat(document.getElementById('pay-amount').value);
       const dueDate = document.getElementById('pay-due').value;
       const reason = document.getElementById('pay-reason').value.trim();
 
-      appState.payables.unshift({
-        id: uid(),
-        person,
-        amount,
-        paidAmount: 0,
-        reason,
-        dueDate,
-        status: 'pendiente'
-      });
+      if (id) {
+        const existing = appState.payables.find(x => x.id === id);
+        if (existing) {
+          existing.person = person;
+          existing.amount = amount + (existing.paidAmount || 0);
+          existing.dueDate = dueDate;
+          existing.reason = reason;
+          showToast('Deuda actualizada');
+        }
+      } else {
+        appState.payables.unshift({
+          id: uid(),
+          person,
+          amount,
+          paidAmount: 0,
+          reason,
+          dueDate,
+          status: 'pendiente'
+        });
+        showToast('Deuda por pagar registrada');
+      }
       saveUserData();
       closeModal('modal-payable');
       document.getElementById('form-payable').reset();
-      showToast('Deuda por pagar registrada');
       renderAll();
     });
 
@@ -1862,6 +1939,7 @@ create policy "Solo el dueno actualiza su balance"
       document.getElementById('settle-id').value = id;
       document.getElementById('modal-settle-title').textContent = kind === 'receivable' ? 'Registrar cobro' : 'Registrar pago';
       document.getElementById('settle-summary').textContent = `${item.person} — ${item.reason}. Pendiente: ${formatMoney(remaining)}`;
+
       const amtInput = document.getElementById('settle-amount');
       amtInput.value = remaining.toFixed(2);
       amtInput.max = remaining.toFixed(2);
@@ -1888,7 +1966,7 @@ create policy "Solo el dueno actualiza su balance"
       const item = list.find(x => x.id === id);
       if (!item || payAmt <= 0) return;
 
-      const remaining = item.amount - (item.paidAmount || 0);
+      const remaining = Math.max(0, item.amount - (item.paidAmount || 0));
       const applied = Math.min(payAmt, remaining);
 
       if (accId) {
@@ -1903,7 +1981,8 @@ create policy "Solo el dueno actualiza su balance"
           appState.movements.unshift({
             id: uid(),
             date: todayISO(),
-            type: kind === 'receivable' ? 'ingreso' : 'gasto',
+            type: kind === 'receivable' ? 'ingreso' : 'pago_deuda',
+            category: kind === 'receivable' ? 'Cobro de deuda' : 'Pago de deuda',
             description: kind === 'receivable'
               ? `Cobro a ${item.person} (${item.reason})`
               : `Pago a ${item.person} (${item.reason})`,
@@ -2389,6 +2468,7 @@ create policy "Solo el dueno actualiza su balance"
               </div>
               <div class="flex items-center gap-1.5">
                 ${!isPaid ? `<button type="button" data-settle-pay="${p.id}" class="px-3 py-1.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-lg transition">Pagar</button>` : ''}
+                ${!isPaid ? `<button type="button" data-edit-pay="${p.id}" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">Editar</button>` : ''}
                 <button type="button" data-del-pay="${p.id}" class="p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition" title="Eliminar">
                   <i data-lucide="trash-2" class="w-4 h-4"></i>
                 </button>
@@ -2402,6 +2482,21 @@ create policy "Solo el dueno actualiza su balance"
       });
       container.querySelectorAll('[data-settle-pay]').forEach(btn => {
         btn.addEventListener('click', () => openSettleModal('payable', btn.dataset.settlePay));
+      });
+      container.querySelectorAll('[data-edit-pay]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = appState.payables.find(x => x.id === btn.dataset.editPay);
+          if (!item) return;
+          const remaining = Math.max(0, item.amount - (item.paidAmount || 0));
+          document.getElementById('modal-payable-title').textContent = 'Editar deuda por pagar';
+          document.getElementById('pay-id').value = item.id;
+          document.getElementById('pay-person').value = item.person;
+          document.getElementById('pay-amount').value = remaining.toFixed(2);
+          document.getElementById('pay-due').value = item.dueDate || '';
+          document.getElementById('pay-reason').value = item.reason;
+
+          openModal('modal-payable');
+        });
       });
       container.querySelectorAll('[data-del-pay]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -2459,8 +2554,10 @@ create policy "Solo el dueno actualiza su balance"
               ? 'bg-sky-50 text-sky-700'
               : m.type === 'prestamo'
                 ? 'bg-amber-50 text-amber-700'
-                : 'bg-slate-100 text-slate-700';
-        const typeLabel = m.type === 'pago_tarjeta' ? 'pago tc' : m.type === 'prestamo' ? 'préstamo' : m.type;
+                : m.type === 'pago_deuda'
+                  ? 'bg-indigo-50 text-indigo-700'
+                  : 'bg-slate-100 text-slate-700';
+        const typeLabel = m.type === 'pago_tarjeta' ? 'pago tc' : m.type === 'prestamo' ? 'préstamo' : m.type === 'pago_deuda' ? 'pago deuda' : m.type;
         const sign = m.type === 'ingreso' ? '+' : m.type === 'gasto' ? '-' : '';
         const amtColor = m.type === 'ingreso' ? 'text-emerald-700' : m.type === 'gasto' ? 'text-rose-700' : 'text-slate-800';
         const catPill = m.category
