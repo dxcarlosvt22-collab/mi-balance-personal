@@ -818,8 +818,8 @@ create policy "Solo el dueno actualiza su balance"
       const regInp = document.getElementById('reg-username');
       if (loginLbl && loginInp) {
         loginLbl.textContent = connected ? 'Correo electrónico (Nube)' : 'Usuario';
-        loginInp.type = connected ? 'email' : 'text';
-        loginInp.placeholder = connected ? 'tu@correo.com' : 'Ej. carlos_perez';
+        loginInp.type = 'text';
+        loginInp.placeholder = connected ? 'tu@correo.com (o demo)' : 'Ej. carlos_perez';
       }
       if (regLbl && regInp) {
         regLbl.textContent = connected ? 'Correo electrónico (Nube)' : 'Usuario';
