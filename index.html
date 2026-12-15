@@ -407,16 +407,111 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 class="text-lg font-bold text-slate-900">Historial de Movimientos</h2>
-            <p class="text-xs text-slate-500">Ingresos, gastos, transferencias y pagos de deudas registrados</p>
+            <p class="text-xs text-slate-500">Consulta tus registros o cambia a Modo Dashboard para analizar tus finanzas</p>
           </div>
-          <button type="button" data-open-modal="modal-movement" class="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition self-start sm:self-auto">
-            <i data-lucide="plus" class="w-4 h-4"></i>
-            Nuevo movimiento
-          </button>
+          <div class="inline-flex p-1 bg-slate-200/80 rounded-xl self-start sm:self-auto">
+            <button id="btn-mov-view-list" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm flex items-center gap-1.5 transition">
+              <i data-lucide="list" class="w-3.5 h-3.5"></i>
+              Lista
+            </button>
+            <button id="btn-mov-view-dash" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5 transition">
+              <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+              Dashboard
+            </button>
+          </div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-          <div id="movements-list" class="divide-y divide-slate-100"></div>
+        <!-- Vista Lista -->
+        <div id="view-mov-list" class="space-y-4">
+          <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-white p-3 rounded-2xl border border-slate-200">
+            <div class="flex gap-1.5 flex-wrap">
+              <button type="button" data-filter-mov="todos" class="mov-filter px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white">Todos</button>
+              <button type="button" data-filter-mov="ingreso" class="mov-filter px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">Ingresos</button>
+              <button type="button" data-filter-mov="gasto" class="mov-filter px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">Gastos</button>
+            </div>
+            <select id="filter-mov-category" class="px-3 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-slate-500 w-full sm:w-56">
+              <option value="todas">Todas las categorías</option>
+            </select>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+            <div id="movements-list" class="divide-y divide-slate-100"></div>
+          </div>
+        </div>
+
+        <!-- Vista Dashboard -->
+        <div id="view-mov-dash" class="hidden space-y-5 fade-in">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200">
+            <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">Período de análisis</span>
+            <select id="dash-period" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 w-full sm:w-56">
+              <option value="current_month">Este mes</option>
+              <option value="last_30">Últimos 30 días</option>
+              <option value="all">Todo el historial</option>
+            </select>
+          </div>
+
+          <!-- Dashboard Metrics -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Balance del Período</span>
+              <p id="dash-net" class="text-2xl font-extrabold text-slate-900 mt-1">S/ 0.00</p>
+              <p id="dash-net-sub" class="text-xs text-slate-500 mt-1">Ingresos: S/ 0.00 • Gastos: S/ 0.00</p>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Promedio de Gasto Diario</span>
+              <p id="dash-daily-avg" class="text-2xl font-extrabold text-rose-700 mt-1">S/ 0.00</p>
+              <p id="dash-daily-sub" class="text-xs text-slate-500 mt-1">Calculado sobre 30 días</p>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Top 3 Categorías con más Gasto</span>
+              <div id="dash-top-cats" class="mt-2 space-y-1.5 text-xs text-slate-700"></div>
+            </div>
+          </div>
+
+          <!-- Dashboard Charts -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <h3 class="text-sm font-bold text-slate-900 mb-0.5">Ingresos vs. Gastos Diarios</h3>
+              <p class="text-xs text-slate-500 mb-4">Flujo día por día en los últimos 15 días con actividad o calendario</p>
+              <div class="relative h-64">
+                <canvas id="chart-dash-daily"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <h3 class="text-sm font-bold text-slate-900 mb-0.5">Evolución Mensual y Ahorro Neto</h3>
+              <p class="text-xs text-slate-500 mb-4">Comparativa mensual de ingresos, gastos y saldo neto</p>
+              <div class="relative h-64">
+                <canvas id="chart-dash-monthly"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <h3 class="text-sm font-bold text-slate-900 mb-0.5">Gastos por Categoría</h3>
+              <p class="text-xs text-slate-500 mb-4">Distribución de tus salidas en el período elegido</p>
+              <div class="relative h-64">
+                <canvas id="chart-dash-exp-cat"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <h3 class="text-sm font-bold text-slate-900 mb-0.5">Ingresos por Categoría</h3>
+              <p class="text-xs text-slate-500 mb-4">De dónde proviene tu dinero en el período elegido</p>
+              <div class="relative h-64">
+                <canvas id="chart-dash-inc-cat"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm lg:col-span-2">
+              <h3 class="text-sm font-bold text-slate-900 mb-0.5">Gastos por Cuenta / Billetera</h3>
+              <p class="text-xs text-slate-500 mb-4">Desde qué cuentas o billeteras estás gastando más</p>
+              <div class="relative h-64">
+                <canvas id="chart-dash-exp-acc"></canvas>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -531,6 +626,12 @@
             <option value="ingreso">Ingreso (+ suma a la cuenta)</option>
             <option value="gasto">Gasto (- resta de la cuenta)</option>
           </select>
+        </div>
+        <div>
+          <label for="mov-category" class="block text-xs font-semibold text-slate-700 mb-1">Categoría</label>
+          <select id="mov-category" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white"></select>
+          <input id="mov-category-custom" type="text" placeholder="Escribe la nueva categoría..."
+            class="hidden mt-2 w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
         </div>
         <div>
           <label for="mov-account" class="block text-xs font-semibold text-slate-700 mb-1">Cuenta</label>
@@ -841,8 +942,19 @@ create policy "Solo el dueno actualiza su balance"
     let currentTab = 'resumen';
     let recFilter = 'pendiente';
     let payFilter = 'pendiente';
+    let movFilter = 'todos';
+    const CATEGORIES = {
+      gasto: ['Comida', 'Transporte', 'Hogar y Servicios', 'Salud', 'Compras', 'Entretenimiento', 'Educación', 'Otros gastos'],
+      ingreso: ['Sueldo', 'Ventas / Negocio', 'Freelance / Extra', 'Reembolso', 'Regalo', 'Otros ingresos']
+    };
     let chartAccounts = null;
     let chartBalance = null;
+    let movViewMode = 'list';
+    let chartDashDaily = null;
+    let chartDashMonthly = null;
+    let chartDashExpCat = null;
+    let chartDashIncCat = null;
+    let chartDashExpAcc = null;
     let pendingDeleteAction = null;
 
     function uid() {
@@ -982,21 +1094,36 @@ create policy "Solo el dueno actualiza su balance"
       document.getElementById('auth-view').classList.add('hidden');
       document.getElementById('app-view').classList.remove('hidden');
       document.getElementById('user-greeting').textContent = `Hola, ${user.fullName} (@${user.username})`;
+      updateCloudIndicator();
       switchTab('resumen');
       renderAll();
     }
 
+    function clearSupabaseLocalSession() {
+      try {
+        for (let i = window.localStorage.length - 1; i >= 0; i--) {
+          const k = window.localStorage.key(i);
+          if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) {
+            window.localStorage.removeItem(k);
+          }
+        }
+      } catch (e) {}
+    }
+
     async function logoutUser() {
-      if (sbClient && currentUser && currentUser.id) {
-        try { await sbClient.auth.signOut(); } catch (e) {}
-      }
+      const wasCloud = !!(sbClient && currentUser && currentUser.id);
       currentUser = null;
       appState = null;
       safeStorage.remove(SESSION_KEY);
+      clearSupabaseLocalSession();
       document.getElementById('app-view').classList.add('hidden');
       document.getElementById('auth-view').classList.remove('hidden');
       document.getElementById('login-form').reset();
       document.getElementById('login-error').classList.add('hidden');
+      updateCloudIndicator();
+      if (wasCloud) {
+        try { await sbClient.auth.signOut({ scope: 'local' }); } catch (e) {}
+      }
     }
 
     document.getElementById('auth-tab-login').addEventListener('click', () => {
@@ -1061,11 +1188,19 @@ create policy "Solo el dueno actualiza su balance"
         errEl.classList.remove('hidden');
         return;
       }
+      clearSupabaseLocalSession();
+      if (sbClient) {
+        try { await sbClient.auth.signOut({ scope: 'local' }); } catch (e) {}
+      }
       errEl.classList.add('hidden');
       loginUser(user);
     });
 
-    document.getElementById('demo-login-btn').addEventListener('click', () => {
+    document.getElementById('demo-login-btn').addEventListener('click', async () => {
+      clearSupabaseLocalSession();
+      if (sbClient) {
+        try { await sbClient.auth.signOut({ scope: 'local' }); } catch (e) {}
+      }
       const users = getUsers();
       loginUser(users.demo);
     });
@@ -1172,6 +1307,8 @@ create policy "Solo el dueno actualiza su balance"
       document.getElementById(`panel-${tab}`).classList.remove('hidden');
       if (tab === 'resumen') {
         renderCharts();
+      } else if (tab === 'movimientos' && movViewMode === 'dashboard') {
+        renderMovementsDashboard();
       }
     }
 
@@ -1185,6 +1322,9 @@ create policy "Solo el dueno actualiza su balance"
     function openModal(id) {
       if (id === 'modal-transfer' || id === 'modal-movement') {
         populateAccountSelects();
+      }
+      if (id === 'modal-movement') {
+        populateCategorySelect();
       }
       if (id === 'modal-account' && !document.getElementById('acc-id').value) {
         document.getElementById('modal-account-title').textContent = 'Nueva cuenta';
@@ -1209,6 +1349,39 @@ create policy "Solo el dueno actualiza su balance"
     });
     document.querySelectorAll('[data-close-modal]').forEach(btn => {
       btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+    });
+
+    function populateCategorySelect() {
+      const typeEl = document.getElementById('mov-type');
+      const catEl = document.getElementById('mov-category');
+      const customEl = document.getElementById('mov-category-custom');
+      if (!typeEl || !catEl) return;
+      const list = CATEGORIES[typeEl.value] || CATEGORIES.gasto;
+      catEl.innerHTML = '';
+      list.forEach(cat => {
+        const opt = document.createElement('option');
+        opt.value = cat;
+        opt.textContent = cat;
+        catEl.appendChild(opt);
+      });
+      const optCustom = document.createElement('option');
+      optCustom.value = '__custom__';
+      optCustom.textContent = '+ Otra categoría...';
+      catEl.appendChild(optCustom);
+      if (customEl) {
+        customEl.classList.add('hidden');
+        customEl.required = false;
+        customEl.value = '';
+      }
+    }
+
+    document.getElementById('mov-type').addEventListener('change', populateCategorySelect);
+    document.getElementById('mov-category').addEventListener('change', (e) => {
+      const customEl = document.getElementById('mov-category-custom');
+      const isCustom = e.target.value === '__custom__';
+      customEl.classList.toggle('hidden', !isCustom);
+      customEl.required = isCustom;
+      if (isCustom) customEl.focus();
     });
 
     function populateAccountSelects() {
@@ -1324,6 +1497,9 @@ create policy "Solo el dueno actualiza su balance"
       const accId = document.getElementById('mov-account').value;
       const amount = parseFloat(document.getElementById('mov-amount').value);
       const desc = document.getElementById('mov-desc').value.trim();
+      const rawCat = document.getElementById('mov-category').value;
+      const customCat = document.getElementById('mov-category-custom').value.trim();
+      const category = rawCat === '__custom__' ? (customCat || 'Sin categoría') : rawCat;
 
       const acc = appState.accounts.find(a => a.id === accId);
       if (!acc || amount <= 0) return;
@@ -1339,6 +1515,7 @@ create policy "Solo el dueno actualiza su balance"
         id: uid(),
         date: todayISO(),
         type,
+        category,
         description: desc,
         accountName: acc.name,
         amount
@@ -1346,6 +1523,7 @@ create policy "Solo el dueno actualiza su balance"
       saveUserData();
       closeModal('modal-movement');
       document.getElementById('form-movement').reset();
+      populateCategorySelect();
       showToast(type === 'ingreso' ? 'Ingreso registrado' : 'Gasto registrado');
       renderAll();
     });
@@ -1508,6 +1686,19 @@ create policy "Solo el dueno actualiza su balance"
       });
     });
     document.getElementById('search-pay').addEventListener('input', renderPayables);
+
+    document.querySelectorAll('.mov-filter').forEach(btn => {
+      btn.addEventListener('click', () => {
+        movFilter = btn.dataset.filterMov;
+        document.querySelectorAll('.mov-filter').forEach(b => {
+          b.className = b === btn
+            ? 'mov-filter px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white'
+            : 'mov-filter px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100';
+        });
+        renderMovements();
+      });
+    });
+    document.getElementById('filter-mov-category').addEventListener('change', renderMovements);
 
     document.getElementById('btn-export-data').addEventListener('click', () => {
       const payload = {
@@ -1812,12 +2003,38 @@ create policy "Solo el dueno actualiza su balance"
 
     function renderMovements() {
       const container = document.getElementById('movements-list');
-      if (appState.movements.length === 0) {
-        container.innerHTML = '<p class="p-6 text-center text-xs text-slate-500">Aún no hay movimientos registrados.</p>';
+      const catSel = document.getElementById('filter-mov-category');
+      const prevCat = catSel ? catSel.value : 'todas';
+
+      if (catSel) {
+        const usedCats = Array.from(new Set(
+          appState.movements.map(m => m.category).filter(Boolean)
+        )).sort();
+        catSel.innerHTML = '<option value="todas">Todas las categorías</option>';
+        usedCats.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c;
+          opt.textContent = c;
+          catSel.appendChild(opt);
+        });
+        if (usedCats.includes(prevCat)) {
+          catSel.value = prevCat;
+        }
+      }
+
+      const selectedCat = catSel ? catSel.value : 'todas';
+      const filtered = appState.movements.filter(m => {
+        const matchType = movFilter === 'todos' || m.type === movFilter;
+        const matchCat = selectedCat === 'todas' || (m.category || 'Sin categoría') === selectedCat;
+        return matchType && matchCat;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<p class="p-6 text-center text-xs text-slate-500">No hay movimientos que coincidan con este filtro.</p>';
         return;
       }
 
-      container.innerHTML = appState.movements.slice(0, 50).map(m => {
+      container.innerHTML = filtered.slice(0, 80).map(m => {
         const badge = m.type === 'ingreso'
           ? 'bg-emerald-50 text-emerald-700'
           : m.type === 'gasto'
@@ -1825,11 +2042,15 @@ create policy "Solo el dueno actualiza su balance"
             : 'bg-slate-100 text-slate-700';
         const sign = m.type === 'ingreso' ? '+' : m.type === 'gasto' ? '-' : '';
         const amtColor = m.type === 'ingreso' ? 'text-emerald-700' : m.type === 'gasto' ? 'text-rose-700' : 'text-slate-800';
+        const catPill = m.category
+          ? `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold">${escapeHtml(m.category)}</span>`
+          : '';
         return `
           <div class="p-4 flex items-center justify-between gap-4 hover:bg-slate-50 transition">
             <div class="min-w-0">
-              <div class="flex items-center gap-2 mb-0.5">
+              <div class="flex items-center gap-1.5 flex-wrap mb-0.5">
                 <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${badge}">${escapeHtml(m.type)}</span>
+                ${catPill}
                 <span class="text-[11px] text-slate-400">${escapeHtml(m.date)}</span>
               </div>
               <p class="text-xs sm:text-sm font-semibold text-slate-900 truncate">${escapeHtml(m.description)}</p>
@@ -1838,6 +2059,263 @@ create policy "Solo el dueno actualiza su balance"
             <span class="text-sm font-bold whitespace-nowrap ${amtColor}">${sign}${formatMoney(m.amount)}</span>
           </div>`;
       }).join('');
+    }
+
+    function setMovViewMode(mode) {
+      movViewMode = mode;
+      const listEl = document.getElementById('view-mov-list');
+      const dashEl = document.getElementById('view-mov-dash');
+      const btnList = document.getElementById('btn-mov-view-list');
+      const btnDash = document.getElementById('btn-mov-view-dash');
+      if (!listEl || !dashEl) return;
+
+      const isDash = mode === 'dashboard';
+      listEl.classList.toggle('hidden', isDash);
+      dashEl.classList.toggle('hidden', !isDash);
+      btnList.className = !isDash
+        ? 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm flex items-center gap-1.5 transition'
+        : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5 transition';
+      btnDash.className = isDash
+        ? 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white shadow-sm flex items-center gap-1.5 transition'
+        : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5 transition';
+
+      if (isDash) {
+        renderMovementsDashboard();
+      }
+    }
+
+    document.getElementById('btn-mov-view-list').addEventListener('click', () => setMovViewMode('list'));
+    document.getElementById('btn-mov-view-dash').addEventListener('click', () => setMovViewMode('dashboard'));
+    document.getElementById('dash-period').addEventListener('change', renderMovementsDashboard);
+
+    function populateDashPeriodOptions() {
+      const sel = document.getElementById('dash-period');
+      if (!sel || !appState) return;
+      const prev = sel.value || 'current_month';
+      const months = Array.from(new Set(
+        appState.movements.map(m => (m.date || '').slice(0, 7)).filter(x => x.length === 7)
+      )).sort().reverse();
+
+      sel.innerHTML = '<option value="current_month">Este mes</option>' +
+        '<option value="last_30">Últimos 30 días</option>' +
+        '<option value="all">Todo el historial</option>';
+      months.forEach(ym => {
+        const opt = document.createElement('option');
+        opt.value = ym;
+        opt.textContent = `Mes: ${ym}`;
+        sel.appendChild(opt);
+      });
+      if (Array.from(sel.options).some(o => o.value === prev)) {
+        sel.value = prev;
+      }
+    }
+
+    function getDashPeriodMovements() {
+      const sel = document.getElementById('dash-period');
+      const period = sel ? sel.value : 'current_month';
+      const now = new Date();
+      const currentYM = now.toISOString().slice(0, 7);
+
+      if (period === 'all') {
+        const dates = appState.movements.map(m => m.date).filter(Boolean).sort();
+        let days = 1;
+        if (dates.length >= 2) {
+          const d1 = new Date(dates[0]);
+          const d2 = new Date(dates[dates.length - 1]);
+          days = Math.max(1, Math.round((d2 - d1) / 86400000) + 1);
+        }
+        return { items: appState.movements, days };
+      }
+      if (period === 'last_30') {
+        const cutoff = new Date(now.getTime() - 29 * 86400000).toISOString().slice(0, 10);
+        return {
+          items: appState.movements.filter(m => (m.date || '') >= cutoff),
+          days: 30
+        };
+      }
+      const targetYM = period === 'current_month' ? currentYM : period;
+      const [yr, mo] = targetYM.split('-').map(Number);
+      const daysInMonth = (yr && mo) ? new Date(yr, mo, 0).getDate() : 30;
+      const daysElapsed = targetYM === currentYM ? Math.max(1, now.getDate()) : daysInMonth;
+      return {
+        items: appState.movements.filter(m => (m.date || '').startsWith(targetYM)),
+        days: daysElapsed
+      };
+    }
+
+    function renderMovementsDashboard() {
+      if (!appState) return;
+      populateDashPeriodOptions();
+      const { items, days } = getDashPeriodMovements();
+
+      const totalInc = items.filter(m => m.type === 'ingreso').reduce((s, m) => s + (Number(m.amount) || 0), 0);
+      const totalExp = items.filter(m => m.type === 'gasto').reduce((s, m) => s + (Number(m.amount) || 0), 0);
+      const net = totalInc - totalExp;
+      const avgDaily = totalExp / Math.max(1, days);
+
+      const netEl = document.getElementById('dash-net');
+      netEl.textContent = formatMoney(net);
+      netEl.className = `text-2xl font-extrabold mt-1 ${net >= 0 ? 'text-emerald-700' : 'text-rose-700'}`;
+      document.getElementById('dash-net-sub').textContent = `Ingresos: ${formatMoney(totalInc)} • Gastos: ${formatMoney(totalExp)}`;
+      document.getElementById('dash-daily-avg').textContent = formatMoney(avgDaily);
+      document.getElementById('dash-daily-sub').textContent = `Calculado sobre ${days} ${days === 1 ? 'día' : 'días'}`;
+
+      // Top 3 categorías con más gasto
+      const expByCat = {};
+      items.filter(m => m.type === 'gasto').forEach(m => {
+        const c = m.category || 'Sin categoría';
+        expByCat[c] = (expByCat[c] || 0) + (Number(m.amount) || 0);
+      });
+      const topCats = Object.entries(expByCat).sort((a, b) => b[1] - a[1]).slice(0, 3);
+      const topEl = document.getElementById('dash-top-cats');
+      if (topCats.length === 0) {
+        topEl.innerHTML = '<p class="text-slate-400">Sin gastos registrados en este período.</p>';
+      } else {
+        topEl.innerHTML = topCats.map(([cat, amt], idx) => `
+          <div class="flex items-center justify-between gap-2">
+            <span class="truncate font-semibold text-slate-800">${idx + 1}. ${escapeHtml(cat)}</span>
+            <span class="font-bold text-rose-700 whitespace-nowrap">${formatMoney(amt)}</span>
+          </div>
+        `).join('');
+      }
+
+      if (typeof Chart === 'undefined') return;
+      [chartDashDaily, chartDashMonthly, chartDashExpCat, chartDashIncCat, chartDashExpAcc].forEach(c => {
+        if (c) c.destroy();
+      });
+
+      // 1. Daily Chart (last 15 days from today or latest dates in period)
+      const dayLabels = [];
+      const dayInc = [];
+      const dayExp = [];
+      const now = new Date();
+      for (let i = 14; i >= 0; i--) {
+        const d = new Date(now.getTime() - i * 86400000).toISOString().slice(0, 10);
+        dayLabels.push(d.slice(5));
+        dayInc.push(items.filter(m => m.date === d && m.type === 'ingreso').reduce((s, m) => s + (Number(m.amount) || 0), 0));
+        dayExp.push(items.filter(m => m.date === d && m.type === 'gasto').reduce((s, m) => s + (Number(m.amount) || 0), 0));
+      }
+      chartDashDaily = new Chart(document.getElementById('chart-dash-daily').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: dayLabels,
+          datasets: [
+            { label: 'Ingresos', data: dayInc, backgroundColor: '#10b981', borderRadius: 4 },
+            { label: 'Gastos', data: dayExp, backgroundColor: '#e11d48', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
+          scales: { y: { beginAtZero: true, grid: { color: '#f1f5f9' } }, x: { grid: { display: false } } }
+        }
+      });
+
+      // 2. Monthly Evolution + Net Savings (across all history, up to last 12 months)
+      const monthMap = {};
+      appState.movements.forEach(m => {
+        const ym = (m.date || '').slice(0, 7);
+        if (ym.length !== 7) return;
+        if (!monthMap[ym]) monthMap[ym] = { inc: 0, exp: 0 };
+        if (m.type === 'ingreso') monthMap[ym].inc += Number(m.amount) || 0;
+        if (m.type === 'gasto') monthMap[ym].exp += Number(m.amount) || 0;
+      });
+      const monthKeys = Object.keys(monthMap).sort().slice(-12);
+      const mInc = monthKeys.map(k => monthMap[k].inc);
+      const mExp = monthKeys.map(k => monthMap[k].exp);
+      const mNet = monthKeys.map(k => monthMap[k].inc - monthMap[k].exp);
+      chartDashMonthly = new Chart(document.getElementById('chart-dash-monthly').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: monthKeys.length ? monthKeys : ['Sin datos'],
+          datasets: [
+            { type: 'line', label: 'Ahorro neto', data: mNet.length ? mNet : [0], borderColor: '#0f172a', backgroundColor: '#0f172a', tension: 0.3, borderWidth: 2 },
+            { label: 'Ingresos', data: mInc.length ? mInc : [0], backgroundColor: '#10b981', borderRadius: 4 },
+            { label: 'Gastos', data: mExp.length ? mExp : [0], backgroundColor: '#e11d48', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
+          scales: { y: { beginAtZero: true, grid: { color: '#f1f5f9' } }, x: { grid: { display: false } } }
+        }
+      });
+
+      // 3. Expenses by Category
+      const expCatsEntries = Object.entries(expByCat).sort((a, b) => b[1] - a[1]);
+      const palette = ['#e11d48', '#f59e0b', '#0284c7', '#8b5cf6', '#10b981', '#ec4899', '#64748b', '#0f172a'];
+      chartDashExpCat = new Chart(document.getElementById('chart-dash-exp-cat').getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: expCatsEntries.length ? expCatsEntries.map(x => x[0]) : ['Sin gastos'],
+          datasets: [{
+            data: expCatsEntries.length ? expCatsEntries.map(x => x[1]) : [1],
+            backgroundColor: expCatsEntries.length ? palette.slice(0, expCatsEntries.length) : ['#e2e8f0'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } }
+        }
+      });
+
+      // 4. Income by Category
+      const incByCat = {};
+      items.filter(m => m.type === 'ingreso').forEach(m => {
+        const c = m.category || 'Sin categoría';
+        incByCat[c] = (incByCat[c] || 0) + (Number(m.amount) || 0);
+      });
+      const incCatsEntries = Object.entries(incByCat).sort((a, b) => b[1] - a[1]);
+      const incPalette = ['#10b981', '#0284c7', '#0f172a', '#8b5cf6', '#f59e0b', '#14b8a6'];
+      chartDashIncCat = new Chart(document.getElementById('chart-dash-inc-cat').getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: incCatsEntries.length ? incCatsEntries.map(x => x[0]) : ['Sin ingresos'],
+          datasets: [{
+            data: incCatsEntries.length ? incCatsEntries.map(x => x[1]) : [1],
+            backgroundColor: incCatsEntries.length ? incPalette.slice(0, incCatsEntries.length) : ['#e2e8f0'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } }
+        }
+      });
+
+      // 5. Expenses by Account
+      const expByAcc = {};
+      items.filter(m => m.type === 'gasto').forEach(m => {
+        const a = m.accountName || 'Sin cuenta';
+        expByAcc[a] = (expByAcc[a] || 0) + (Number(m.amount) || 0);
+      });
+      const accEntries = Object.entries(expByAcc).sort((a, b) => b[1] - a[1]);
+      chartDashExpAcc = new Chart(document.getElementById('chart-dash-exp-acc').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: accEntries.length ? accEntries.map(x => x[0]) : ['Sin gastos'],
+          datasets: [{
+            label: 'Gasto',
+            data: accEntries.length ? accEntries.map(x => x[1]) : [0],
+            backgroundColor: '#0f172a',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true, grid: { color: '#f1f5f9' } }, y: { grid: { display: false } } }
+        }
+      });
     }
 
     function renderCharts() {
@@ -1913,6 +2391,8 @@ create policy "Solo el dueno actualiza su balance"
       renderMovements();
       if (currentTab === 'resumen') {
         renderCharts();
+      } else if (currentTab === 'movimientos' && movViewMode === 'dashboard') {
+        renderMovementsDashboard();
       }
       if (typeof lucide !== 'undefined') {
         lucide.createIcons();
@@ -2002,6 +2482,7 @@ create policy "Solo el dueno actualiza su balance"
 
     (async function restoreCloudSession() {
       if (!sbClient) return;
+      if (safeStorage.get(SESSION_KEY) === 'demo') return;
       try {
         const { data } = await sbClient.auth.getSession();
         if (data && data.session && data.session.user) {
