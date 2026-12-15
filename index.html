@@ -329,7 +329,7 @@
       </section>
 
       <!-- TAB 2: MIS CUENTAS -->
-      <section id="panel-cuentas" class="tab-panel hidden space-y-5 fade-in">
+      <section id="panel-cuentas" class="tab-panel hidden space-y-6 fade-in">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 class="text-lg font-bold text-slate-900">Cuentas donde tienes tu dinero</h2>
@@ -344,10 +344,28 @@
               <i data-lucide="plus" class="w-4 h-4"></i>
               Nueva cuenta
             </button>
+            <button type="button" data-open-modal="modal-card" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition">
+              <i data-lucide="credit-card" class="w-4 h-4"></i>
+              Nueva tarjeta de crédito
+            </button>
           </div>
         </div>
 
         <div id="accounts-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+        <!-- Tarjetas de Crédito (Solo visual, no suma a Dinero Actual) -->
+        <div class="pt-4 border-t border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="credit-card" class="w-4 h-4 text-slate-700"></i>
+                Mis Tarjetas de Crédito
+              </h3>
+              <p class="text-xs text-slate-500">Solo control visual de línea y consumo (no suma a tu Dinero Actual; lo usado se refleja en Debo)</p>
+            </div>
+          </div>
+          <div id="cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
       </section>
 
       <!-- TAB 3: QUIÉN ME DEBE -->
@@ -578,6 +596,68 @@
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" data-close-modal="modal-account" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
           <button type="submit" class="px-4 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">Guardar cuenta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Nueva / Editar Tarjeta de Crédito -->
+  <div id="modal-card" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="modal-card-title" class="text-base font-bold text-slate-900">Nueva tarjeta de crédito</h3>
+        <button type="button" data-close-modal="modal-card" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-card" class="space-y-4">
+        <input type="hidden" id="card-id" />
+        <div>
+          <label for="card-name" class="block text-xs font-semibold text-slate-700 mb-1">Nombre de la tarjeta</label>
+          <input id="card-name" type="text" required placeholder="Ej. Visa BCP, Mastercard Interbank"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="card-limit" class="block text-xs font-semibold text-slate-700 mb-1">Línea de crédito total</label>
+            <input id="card-limit" type="number" step="0.01" min="1" required placeholder="2000.00"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+          </div>
+          <div>
+            <label for="card-used" class="block text-xs font-semibold text-slate-700 mb-1">Deuda / Utilizado actual</label>
+            <input id="card-used" type="number" step="0.01" min="0" required value="0" placeholder="0.00"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modal-card" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl">Guardar tarjeta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Pagar Tarjeta de Crédito -->
+  <div id="modal-pay-card" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-slate-900">Pagar tarjeta de crédito</h3>
+        <button type="button" data-close-modal="modal-pay-card" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-pay-card" class="space-y-4">
+        <input type="hidden" id="pay-card-id" />
+        <p id="pay-card-summary" class="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200"></p>
+        <div>
+          <label for="pay-card-account" class="block text-xs font-semibold text-slate-700 mb-1">Cuenta con la que pagas</label>
+          <select id="pay-card-account" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white"></select>
+        </div>
+        <div>
+          <label for="pay-card-amount" class="block text-xs font-semibold text-slate-700 mb-1">Monto a pagar</label>
+          <input id="pay-card-amount" type="number" step="0.01" min="0.01" required
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          <p class="text-[11px] text-slate-500 mt-1">Se descontará de tu cuenta y bajará tu deuda sin duplicar gastos en el Dashboard.</p>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modal-pay-card" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">Confirmar pago</button>
         </div>
       </form>
     </div>
@@ -1040,6 +1120,7 @@ create policy "Solo el dueno actualiza su balance"
         accounts: [
           { id: uid(), name: 'Efectivo', type: 'Efectivo', balance: 0, updatedAt: todayISO() }
         ],
+        creditCards: [],
         receivables: [],
         payables: [],
         movements: []
@@ -1091,6 +1172,7 @@ create policy "Solo el dueno actualiza su balance"
       currentUser = user;
       safeStorage.set(SESSION_KEY, user.username);
       appState = loadUserData(user.username);
+      if (!Array.isArray(appState.creditCards)) appState.creditCards = [];
       document.getElementById('auth-view').classList.add('hidden');
       document.getElementById('app-view').classList.remove('hidden');
       document.getElementById('user-greeting').textContent = `Hola, ${user.fullName} (@${user.username})`;
@@ -1330,6 +1412,11 @@ create policy "Solo el dueno actualiza su balance"
         document.getElementById('modal-account-title').textContent = 'Nueva cuenta';
         document.getElementById('form-account').reset();
       }
+      if (id === 'modal-card' && !document.getElementById('card-id').value) {
+        document.getElementById('modal-card-title').textContent = 'Nueva tarjeta de crédito';
+        document.getElementById('form-card').reset();
+        document.getElementById('card-used').value = '0';
+      }
       const modal = document.getElementById(id);
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -1341,6 +1428,9 @@ create policy "Solo el dueno actualiza su balance"
       modal.classList.remove('flex');
       if (id === 'modal-account') {
         document.getElementById('acc-id').value = '';
+      }
+      if (id === 'modal-card') {
+        document.getElementById('card-id').value = '';
       }
     }
 
@@ -1375,7 +1465,10 @@ create policy "Solo el dueno actualiza su balance"
       }
     }
 
-    document.getElementById('mov-type').addEventListener('change', populateCategorySelect);
+    document.getElementById('mov-type').addEventListener('change', () => {
+      populateCategorySelect();
+      populateAccountSelects();
+    });
     document.getElementById('mov-category').addEventListener('change', (e) => {
       const customEl = document.getElementById('mov-category-custom');
       const isCustom = e.target.value === '__custom__';
@@ -1385,8 +1478,7 @@ create policy "Solo el dueno actualiza su balance"
     });
 
     function populateAccountSelects() {
-      const selects = ['tr-from', 'tr-to', 'mov-account'];
-      selects.forEach(selId => {
+      ['tr-from', 'tr-to'].forEach(selId => {
         const sel = document.getElementById(selId);
         sel.innerHTML = '';
         appState.accounts.forEach(acc => {
@@ -1398,6 +1490,34 @@ create policy "Solo el dueno actualiza su balance"
       });
       if (appState.accounts.length > 1) {
         document.getElementById('tr-to').selectedIndex = 1;
+      }
+
+      const movSel = document.getElementById('mov-account');
+      const movType = document.getElementById('mov-type') ? document.getElementById('mov-type').value : 'ingreso';
+      if (movSel) {
+        movSel.innerHTML = '';
+        const grpAcc = document.createElement('optgroup');
+        grpAcc.label = 'Cuentas de Dinero';
+        appState.accounts.forEach(acc => {
+          const opt = document.createElement('option');
+          opt.value = `acc:${acc.id}`;
+          opt.textContent = `${acc.name} (${formatMoney(acc.balance)})`;
+          grpAcc.appendChild(opt);
+        });
+        movSel.appendChild(grpAcc);
+
+        if (movType === 'gasto' && appState.creditCards && appState.creditCards.length > 0) {
+          const grpCards = document.createElement('optgroup');
+          grpCards.label = 'Tarjetas de Crédito';
+          appState.creditCards.forEach(card => {
+            const avail = Math.max(0, (Number(card.limit) || 0) - (Number(card.used) || 0));
+            const opt = document.createElement('option');
+            opt.value = `card:${card.id}`;
+            opt.textContent = `${card.name} (Disp: ${formatMoney(avail)})`;
+            grpCards.appendChild(opt);
+          });
+          movSel.appendChild(grpCards);
+        }
       }
     }
 
@@ -1494,15 +1614,45 @@ create policy "Solo el dueno actualiza su balance"
     document.getElementById('form-movement').addEventListener('submit', (e) => {
       e.preventDefault();
       const type = document.getElementById('mov-type').value;
-      const accId = document.getElementById('mov-account').value;
+      const targetVal = document.getElementById('mov-account').value;
       const amount = parseFloat(document.getElementById('mov-amount').value);
       const desc = document.getElementById('mov-desc').value.trim();
       const rawCat = document.getElementById('mov-category').value;
       const customCat = document.getElementById('mov-category-custom').value.trim();
       const category = rawCat === '__custom__' ? (customCat || 'Sin categoría') : rawCat;
 
+      if (!targetVal || amount <= 0) return;
+
+      if (targetVal.startsWith('card:')) {
+        const cardId = targetVal.slice(5);
+        const card = (appState.creditCards || []).find(c => c.id === cardId);
+        if (!card || type !== 'gasto') return;
+        card.used = (Number(card.used) || 0) + amount;
+        card.updatedAt = todayISO();
+
+        appState.movements.unshift({
+          id: uid(),
+          date: todayISO(),
+          type: 'gasto',
+          category,
+          description: desc,
+          accountName: `${card.name} (TC)`,
+          amount
+        });
+        saveUserData();
+        closeModal('modal-movement');
+        document.getElementById('form-movement').reset();
+        populateCategorySelect();
+        populateAccountSelects();
+        const pct = card.limit > 0 ? (card.used / card.limit) * 100 : 0;
+        showToast(pct > 50 ? `Gasto con TC registrado (Uso: ${pct.toFixed(0)}%)` : 'Gasto con tarjeta registrado');
+        renderAll();
+        return;
+      }
+
+      const accId = targetVal.startsWith('acc:') ? targetVal.slice(4) : targetVal;
       const acc = appState.accounts.find(a => a.id === accId);
-      if (!acc || amount <= 0) return;
+      if (!acc) return;
 
       if (type === 'gasto' && acc.balance < amount) {
         showToast('Saldo insuficiente en esa cuenta', 'error');
@@ -1524,7 +1674,96 @@ create policy "Solo el dueno actualiza su balance"
       closeModal('modal-movement');
       document.getElementById('form-movement').reset();
       populateCategorySelect();
+      populateAccountSelects();
       showToast(type === 'ingreso' ? 'Ingreso registrado' : 'Gasto registrado');
+      renderAll();
+    });
+
+    // Credit Card CRUD & Pay Card
+    document.getElementById('form-card').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!Array.isArray(appState.creditCards)) appState.creditCards = [];
+      const id = document.getElementById('card-id').value;
+      const name = document.getElementById('card-name').value.trim();
+      const limit = parseFloat(document.getElementById('card-limit').value) || 0;
+      const used = parseFloat(document.getElementById('card-used').value) || 0;
+
+      if (id) {
+        const card = appState.creditCards.find(c => c.id === id);
+        if (card) {
+          card.name = name;
+          card.limit = limit;
+          card.used = used;
+          card.updatedAt = todayISO();
+          showToast('Tarjeta actualizada');
+        }
+      } else {
+        appState.creditCards.push({
+          id: uid(),
+          name,
+          limit,
+          used,
+          updatedAt: todayISO()
+        });
+        showToast('Tarjeta de crédito agregada');
+      }
+      saveUserData();
+      closeModal('modal-card');
+      renderAll();
+    });
+
+    function openPayCardModal(cardId) {
+      const card = (appState.creditCards || []).find(c => c.id === cardId);
+      if (!card || card.used <= 0) return;
+      document.getElementById('pay-card-id').value = card.id;
+      document.getElementById('pay-card-summary').textContent = `${card.name} — Deuda actual: ${formatMoney(card.used)}`;
+      const amtEl = document.getElementById('pay-card-amount');
+      amtEl.value = Number(card.used).toFixed(2);
+      amtEl.max = Number(card.used).toFixed(2);
+
+      const sel = document.getElementById('pay-card-account');
+      sel.innerHTML = '';
+      appState.accounts.forEach(acc => {
+        const opt = document.createElement('option');
+        opt.value = acc.id;
+        opt.textContent = `${acc.name} (${formatMoney(acc.balance)})`;
+        sel.appendChild(opt);
+      });
+      openModal('modal-pay-card');
+    }
+
+    document.getElementById('form-pay-card').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const cardId = document.getElementById('pay-card-id').value;
+      const accId = document.getElementById('pay-card-account').value;
+      const amount = parseFloat(document.getElementById('pay-card-amount').value);
+
+      const card = (appState.creditCards || []).find(c => c.id === cardId);
+      const acc = appState.accounts.find(a => a.id === accId);
+      if (!card || !acc || amount <= 0) return;
+
+      if (acc.balance < amount) {
+        showToast('Saldo insuficiente en la cuenta seleccionada', 'error');
+        return;
+      }
+      const applied = Math.min(amount, Number(card.used) || 0);
+      acc.balance -= applied;
+      acc.updatedAt = todayISO();
+      card.used = Math.max(0, (Number(card.used) || 0) - applied);
+      card.updatedAt = todayISO();
+
+      appState.movements.unshift({
+        id: uid(),
+        date: todayISO(),
+        type: 'pago_tarjeta',
+        category: 'Pago de tarjeta',
+        description: `Pago de tarjeta ${card.name}`,
+        accountName: `${acc.name} → ${card.name}`,
+        amount: applied
+      });
+      saveUserData();
+      closeModal('modal-pay-card');
+      showToast('Pago de tarjeta registrado');
       renderAll();
     });
 
@@ -1744,9 +1983,19 @@ create policy "Solo el dueno actualiza su balance"
       const pendingRec = appState.receivables.filter(r => r.status === 'pendiente');
       const cobrar = pendingRec.reduce((sum, r) => sum + Math.max(0, r.amount - (r.paidAmount || 0)), 0);
       const pendingPay = appState.payables.filter(p => p.status === 'pendiente');
-      const pagar = pendingPay.reduce((sum, p) => sum + Math.max(0, p.amount - (p.paidAmount || 0)), 0);
+      const payablesDebt = pendingPay.reduce((sum, p) => sum + Math.max(0, p.amount - (p.paidAmount || 0)), 0);
+      const activeCards = (appState.creditCards || []).filter(c => (Number(c.used) || 0) > 0);
+      const cardsDebt = activeCards.reduce((sum, c) => sum + (Number(c.used) || 0), 0);
+      const pagar = payablesDebt + cardsDebt;
       const neto = disponible + cobrar - pagar;
-      return { disponible, cobrar, pagar, neto, pendingRecCount: pendingRec.length, pendingPayCount: pendingPay.length };
+      return {
+        disponible,
+        cobrar,
+        pagar,
+        neto,
+        pendingRecCount: pendingRec.length,
+        pendingPayCount: pendingPay.length + activeCards.length
+      };
     }
 
     function renderKPIs() {
@@ -1793,17 +2042,27 @@ create policy "Solo el dueno actualiza su balance"
       }
 
       const payList = document.getElementById('summary-payables-list');
-      const pendPay = appState.payables.filter(p => p.status === 'pendiente');
-      if (pendPay.length === 0) {
+      const pendPay = appState.payables.filter(p => p.status === 'pendiente').map(p => ({
+        title: p.person,
+        sub: p.reason,
+        amount: p.amount - (p.paidAmount || 0)
+      }));
+      const cardPay = (appState.creditCards || []).filter(c => (Number(c.used) || 0) > 0).map(c => ({
+        title: c.name,
+        sub: 'Tarjeta de Crédito',
+        amount: Number(c.used) || 0
+      }));
+      const combinedPay = [...cardPay, ...pendPay];
+      if (combinedPay.length === 0) {
         payList.innerHTML = '<p class="text-xs text-slate-400">No tienes deudas pendientes.</p>';
       } else {
-        payList.innerHTML = pendPay.slice(0, 4).map(p => `
+        payList.innerHTML = combinedPay.slice(0, 4).map(p => `
           <div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 last:border-0">
             <div>
-              <p class="font-semibold text-slate-800">${escapeHtml(p.person)}</p>
-              <p class="text-[11px] text-slate-400">${escapeHtml(p.reason)}</p>
+              <p class="font-semibold text-slate-800">${escapeHtml(p.title)}</p>
+              <p class="text-[11px] text-slate-400">${escapeHtml(p.sub)}</p>
             </div>
-            <span class="font-bold text-rose-700">${formatMoney(p.amount - (p.paidAmount || 0))}</span>
+            <span class="font-bold text-rose-700">${formatMoney(p.amount)}</span>
           </div>
         `).join('');
       }
@@ -1817,6 +2076,7 @@ create policy "Solo el dueno actualiza su balance"
             <p class="text-sm font-semibold text-slate-700">Aún no tienes cuentas</p>
             <p class="text-xs text-slate-500 mt-1">Agrega tu efectivo, banco o billetera digital para ver tu dinero.</p>
           </div>`;
+        renderCreditCards();
         return;
       }
 
@@ -1861,6 +2121,92 @@ create policy "Solo el dueno actualiza su balance"
             appState.accounts = appState.accounts.filter(a => a.id !== id);
             saveUserData();
             showToast('Cuenta eliminada');
+            renderAll();
+          });
+        });
+      });
+      renderCreditCards();
+    }
+
+    function renderCreditCards() {
+      const grid = document.getElementById('cards-grid');
+      if (!grid) return;
+      const cards = appState.creditCards || [];
+      if (cards.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white p-6 rounded-2xl border border-dashed border-slate-300 text-center">
+            <p class="text-xs sm:text-sm font-semibold text-slate-700">No tienes tarjetas de crédito registradas</p>
+            <p class="text-xs text-slate-500 mt-1">Agrega tus tarjetas para controlar tu línea disponible y alertas de uso mayor al 50%.</p>
+          </div>`;
+        return;
+      }
+
+      grid.innerHTML = cards.map(card => {
+        const limit = Number(card.limit) || 0;
+        const used = Number(card.used) || 0;
+        const avail = Math.max(0, limit - used);
+        const pct = limit > 0 ? (used / limit) * 100 : 0;
+        const isHigh = pct > 50;
+        const barWidth = Math.min(100, Math.max(0, pct)).toFixed(1);
+        const barColor = pct >= 85 ? 'bg-rose-600' : isHigh ? 'bg-amber-500' : 'bg-emerald-500';
+        const alertBadge = isHigh
+          ? `<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-100 text-rose-700 flex items-center gap-1"><i data-lucide="alert-triangle" class="w-3 h-3"></i>Uso ${pct.toFixed(0)}% (&gt;50%)</span>`
+          : `<span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-slate-100 text-slate-600">Uso ${pct.toFixed(0)}%</span>`;
+
+        return `
+          <div class="bg-white p-5 rounded-2xl border ${isHigh ? 'border-rose-300 ring-1 ring-rose-100' : 'border-slate-200'} shadow-sm flex flex-col justify-between gap-4">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-slate-900 text-white">Tarjeta de Crédito</span>
+                ${alertBadge}
+              </div>
+              <h3 class="text-base font-bold text-slate-900">${escapeHtml(card.name)}</h3>
+
+              <div class="mt-3 space-y-1.5">
+                <div class="flex items-baseline justify-between text-xs">
+                  <span class="text-slate-500">Disponible</span>
+                  <span class="text-lg font-extrabold text-emerald-700">${formatMoney(avail)}</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full ${barColor} rounded-full transition-all" style="width: ${barWidth}%"></div>
+                </div>
+                <div class="flex items-center justify-between text-[11px] text-slate-500 pt-0.5">
+                  <span>Utilizado: <strong class="text-rose-700">${formatMoney(used)}</strong></span>
+                  <span>Línea: <strong class="text-slate-800">${formatMoney(limit)}</strong></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 pt-3 border-t border-slate-100">
+              ${used > 0 ? `<button type="button" data-pay-card="${card.id}" class="flex-1 py-1.5 px-2.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition">Pagar</button>` : ''}
+              <button type="button" data-edit-card="${card.id}" class="flex-1 py-1.5 px-2.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg transition">Editar</button>
+              <button type="button" data-del-card="${card.id}" class="py-1.5 px-2.5 text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg transition">Eliminar</button>
+            </div>
+          </div>`;
+      }).join('');
+
+      grid.querySelectorAll('[data-pay-card]').forEach(btn => {
+        btn.addEventListener('click', () => openPayCardModal(btn.dataset.payCard));
+      });
+      grid.querySelectorAll('[data-edit-card]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const card = (appState.creditCards || []).find(c => c.id === btn.dataset.editCard);
+          if (!card) return;
+          document.getElementById('modal-card-title').textContent = 'Editar tarjeta de crédito';
+          document.getElementById('card-id').value = card.id;
+          document.getElementById('card-name').value = card.name;
+          document.getElementById('card-limit').value = card.limit;
+          document.getElementById('card-used').value = card.used;
+          openModal('modal-card');
+        });
+      });
+      grid.querySelectorAll('[data-del-card]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.delCard;
+          askDelete('¿Seguro que quieres eliminar esta tarjeta de crédito?', () => {
+            appState.creditCards = (appState.creditCards || []).filter(c => c.id !== id);
+            saveUserData();
+            showToast('Tarjeta eliminada');
             renderAll();
           });
         });
@@ -1943,7 +2289,11 @@ create policy "Solo el dueno actualiza su balance"
         return matchStatus && matchQuery;
       });
 
-      if (filtered.length === 0) {
+      const cardDebts = (payFilter === 'pendiente' || payFilter === 'todos')
+        ? (appState.creditCards || []).filter(c => (Number(c.used) || 0) > 0 && (!query || c.name.toLowerCase().includes(query)))
+        : [];
+
+      if (filtered.length === 0 && cardDebts.length === 0) {
         container.innerHTML = `
           <div class="bg-white p-8 rounded-2xl border border-dashed border-slate-300 text-center">
             <p class="text-sm font-semibold text-slate-700">No hay deudas en esta vista</p>
@@ -1952,7 +2302,31 @@ create policy "Solo el dueno actualiza su balance"
         return;
       }
 
-      container.innerHTML = filtered.map(p => {
+      const cardsHtml = cardDebts.map(c => {
+        const pct = c.limit > 0 ? (c.used / c.limit) * 100 : 0;
+        const isHigh = pct > 50;
+        return `
+          <div class="bg-white p-4 sm:p-5 rounded-2xl border ${isHigh ? 'border-rose-300' : 'border-slate-200'} shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="text-sm sm:text-base font-bold text-slate-900">${escapeHtml(c.name)}</h3>
+                <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-900 text-white">Tarjeta de Crédito</span>
+                ${isHigh ? `<span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-rose-100 text-rose-700">Uso ${pct.toFixed(0)}% (&gt;50%)</span>` : ''}
+              </div>
+              <p class="text-xs text-slate-600">Consumos acumulados en tarjeta</p>
+              <p class="text-[11px] text-slate-400">Línea total: ${formatMoney(c.limit)} • Disponible: ${formatMoney(Math.max(0, c.limit - c.used))}</p>
+            </div>
+            <div class="flex items-center justify-between sm:justify-end gap-3">
+              <div class="text-left sm:text-right">
+                <p class="text-[11px] text-slate-400 uppercase font-semibold">Por pagar</p>
+                <p class="text-lg font-extrabold text-rose-700">${formatMoney(c.used)}</p>
+              </div>
+              <button type="button" data-pay-card-from-list="${c.id}" class="px-3 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition">Pagar tarjeta</button>
+            </div>
+          </div>`;
+      }).join('');
+
+      container.innerHTML = cardsHtml + filtered.map(p => {
         const remaining = Math.max(0, p.amount - (p.paidAmount || 0));
         const isPaid = p.status === 'pagado';
         return `
@@ -1984,6 +2358,9 @@ create policy "Solo el dueno actualiza su balance"
           </div>`;
       }).join('');
 
+      container.querySelectorAll('[data-pay-card-from-list]').forEach(btn => {
+        btn.addEventListener('click', () => openPayCardModal(btn.dataset.payCardFromList));
+      });
       container.querySelectorAll('[data-settle-pay]').forEach(btn => {
         btn.addEventListener('click', () => openSettleModal('payable', btn.dataset.settlePay));
       });
@@ -2039,7 +2416,10 @@ create policy "Solo el dueno actualiza su balance"
           ? 'bg-emerald-50 text-emerald-700'
           : m.type === 'gasto'
             ? 'bg-rose-50 text-rose-700'
-            : 'bg-slate-100 text-slate-700';
+            : m.type === 'pago_tarjeta'
+              ? 'bg-sky-50 text-sky-700'
+              : 'bg-slate-100 text-slate-700';
+        const typeLabel = m.type === 'pago_tarjeta' ? 'pago tc' : m.type;
         const sign = m.type === 'ingreso' ? '+' : m.type === 'gasto' ? '-' : '';
         const amtColor = m.type === 'ingreso' ? 'text-emerald-700' : m.type === 'gasto' ? 'text-rose-700' : 'text-slate-800';
         const catPill = m.category
@@ -2049,7 +2429,7 @@ create policy "Solo el dueno actualiza su balance"
           <div class="p-4 flex items-center justify-between gap-4 hover:bg-slate-50 transition">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap mb-0.5">
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${badge}">${escapeHtml(m.type)}</span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${badge}">${escapeHtml(typeLabel)}</span>
                 ${catPill}
                 <span class="text-[11px] text-slate-400">${escapeHtml(m.date)}</span>
               </div>
