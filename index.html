@@ -224,7 +224,7 @@
                 <i data-lucide="banknote" class="w-4 h-4"></i>
               </span>
             </div>
-            <p id="kpi-disponible" class="text-2xl font-extrabold text-slate-900">S/ 0.00</p>
+            <p id="kpi-disponible" class="text-2xl font-extrabold text-emerald-600">S/ 0.00</p>
             <p id="kpi-cuentas-count" class="text-xs text-slate-500 mt-1">En 0 cuentas</p>
           </div>
 
@@ -258,7 +258,6 @@
               </span>
             </div>
             <p id="kpi-neto" class="text-2xl font-extrabold text-white">S/ 0.00</p>
-            <p class="text-xs text-slate-400 mt-1">Disponible + Me deben - Debo</p>
           </div>
         </div>
         <!-- Quick Actions -->
@@ -592,6 +591,11 @@
           <label for="acc-balance" class="block text-xs font-semibold text-slate-700 mb-1">Saldo actual</label>
           <input id="acc-balance" type="number" step="0.01" min="0" required placeholder="0.00"
             class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <span class="block text-xs font-semibold text-slate-700 mb-2">Color identificador</span>
+          <input type="hidden" id="acc-color" value="#10b981" />
+          <div id="acc-color-picker" class="flex flex-wrap gap-2.5"></div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" data-close-modal="modal-account" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
@@ -1491,6 +1495,8 @@ create policy "Solo el dueno actualiza su balance"
       if (id === 'modal-account' && !document.getElementById('acc-id').value) {
         document.getElementById('modal-account-title').textContent = 'Nueva cuenta';
         document.getElementById('form-account').reset();
+        const defColor = ACCOUNT_COLOR_PALETTE[appState.accounts.length % ACCOUNT_COLOR_PALETTE.length];
+        renderAccountColorPicker(defColor);
       }
       if (id === 'modal-card' && !document.getElementById('card-id').value) {
         document.getElementById('modal-card-title').textContent = 'Nueva tarjeta de crédito';
@@ -1631,12 +1637,65 @@ create policy "Solo el dueno actualiza su balance"
       }
     }
 
+    const ACCOUNT_COLOR_PALETTE = [
+      '#1e3a8a', // Azul Marino (BCP)
+      '#2563eb', // Azul Rey (BBVA)
+      '#0ea5e9', // Celeste
+      '#14b8a6', // Turquesa (Plin)
+      '#742284', // Morado Yape
+      '#9333ea', // Violeta Vivo (Prexpe)
+      '#6d28d9', // Morado Índigo (Ripley)
+      '#c026d3', // Magenta
+      '#009b3a', // Verde Interbank
+      '#65a30d', // Verde Manzana (Falabella)
+      '#15803d', // Verde Bosque (Efectivo)
+      '#f97316', // Naranja
+      '#f59e0b', // Ámbar / Dorado
+      '#dc2626', // Rojo (Scotiabank)
+      '#ec4899', // Rosa
+      '#334155'  // Pizarra Oscuro
+    ];
+
+    function getAccountColor(acc, idx = 0) {
+      return (acc && acc.color) ? acc.color : ACCOUNT_COLOR_PALETTE[idx % ACCOUNT_COLOR_PALETTE.length];
+    }
+
+    function renderAccountColorPicker(selectedColor) {
+      const container = document.getElementById('acc-color-picker');
+      const hidden = document.getElementById('acc-color');
+      const current = selectedColor || ACCOUNT_COLOR_PALETTE[0];
+      hidden.value = current;
+      const isCustom = !ACCOUNT_COLOR_PALETTE.some(hex => hex.toLowerCase() === current.toLowerCase());
+
+      container.innerHTML = ACCOUNT_COLOR_PALETTE.map(hex => {
+        const active = hex.toLowerCase() === current.toLowerCase();
+        return `<button type="button" data-pick-color="${hex}"
+          class="w-7 h-7 rounded-full transition-transform ${active ? 'ring-2 ring-offset-2 ring-slate-900 scale-110' : 'hover:scale-105'}"
+          style="background-color: ${hex};" aria-label="Color ${hex}"></button>`;
+      }).join('') + `
+        <label title="Elegir otro color"
+          class="relative w-7 h-7 rounded-full border border-dashed border-slate-400 flex items-center justify-center cursor-pointer transition-transform hover:scale-105 ${isCustom ? 'ring-2 ring-offset-2 ring-slate-900 scale-110' : 'bg-slate-50 text-slate-600'}"
+          style="${isCustom ? `background-color: ${current}; border-style: solid; border-color: transparent;` : ''}">
+          <span class="text-xs font-bold leading-none ${isCustom ? 'text-white drop-shadow' : ''}">+</span>
+          <input id="acc-custom-color" type="color" value="${current}" class="sr-only" />
+        </label>`;
+
+      container.querySelectorAll('[data-pick-color]').forEach(btn => {
+        btn.addEventListener('click', () => renderAccountColorPicker(btn.dataset.pickColor));
+      });
+      const customInput = document.getElementById('acc-custom-color');
+      if (customInput) {
+        customInput.addEventListener('change', (e) => renderAccountColorPicker(e.target.value));
+      }
+    }
+
     document.getElementById('form-account').addEventListener('submit', (e) => {
       e.preventDefault();
       const id = document.getElementById('acc-id').value;
       const name = document.getElementById('acc-name').value.trim();
       const type = document.getElementById('acc-type').value;
       const balance = parseFloat(document.getElementById('acc-balance').value) || 0;
+      const color = document.getElementById('acc-color').value || ACCOUNT_COLOR_PALETTE[0];
 
       if (id) {
         const acc = appState.accounts.find(a => a.id === id);
@@ -1645,6 +1704,7 @@ create policy "Solo el dueno actualiza su balance"
           acc.name = name;
           acc.type = type;
           acc.balance = balance;
+          acc.color = color;
           acc.updatedAt = todayISO();
           if (diff !== 0) {
             appState.movements.unshift({
@@ -1664,6 +1724,7 @@ create policy "Solo el dueno actualiza su balance"
           name,
           type,
           balance,
+          color,
           updatedAt: todayISO()
         });
         if (balance > 0) {
@@ -2370,7 +2431,9 @@ create policy "Solo el dueno actualiza su balance"
       document.getElementById('kpi-cobrar-count').textContent = `${t.pendingRecCount} ${t.pendingRecCount === 1 ? 'pendiente' : 'pendientes'}`;
       document.getElementById('kpi-pagar').textContent = formatMoney(t.pagar);
       document.getElementById('kpi-pagar-count').textContent = `${t.pendingPayCount} ${t.pendingPayCount === 1 ? 'pendiente' : 'pendientes'}`;
-      document.getElementById('kpi-neto').textContent = formatMoney(t.neto);
+      const netEl = document.getElementById('kpi-neto');
+      netEl.textContent = formatMoney(t.neto);
+      netEl.className = t.neto < 0 ? 'text-2xl font-extrabold text-rose-400' : 'text-2xl font-extrabold text-white';
     }
 
     function renderSummaries() {
@@ -2444,8 +2507,10 @@ create policy "Solo el dueno actualiza su balance"
         return;
       }
 
-      grid.innerHTML = appState.accounts.map(acc => `
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-4">
+      grid.innerHTML = appState.accounts.map((acc, idx) => {
+        const accColor = getAccountColor(acc, idx);
+        return `
+        <div class="bg-white p-5 pl-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-4" style="border-left: 10px solid ${accColor};">
           <div>
             <div class="flex items-center justify-between gap-2 mb-2">
               <span class="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-50 text-emerald-700">${escapeHtml(acc.type)}</span>
@@ -2463,7 +2528,7 @@ create policy "Solo el dueno actualiza su balance"
             </button>
           </div>
         </div>
-      `).join('');
+      `; }).join('');
 
       grid.querySelectorAll('[data-edit-acc]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -2474,6 +2539,8 @@ create policy "Solo el dueno actualiza su balance"
           document.getElementById('acc-name').value = acc.name;
           document.getElementById('acc-type').value = acc.type;
           document.getElementById('acc-balance').value = acc.balance;
+          const accIdx = appState.accounts.indexOf(acc);
+          renderAccountColorPicker(getAccountColor(acc, accIdx >= 0 ? accIdx : 0));
           openModal('modal-account');
         });
       });
@@ -3121,7 +3188,7 @@ create policy "Solo el dueno actualiza su balance"
 
       const labels = appState.accounts.map(a => a.name);
       const values = appState.accounts.map(a => Number(a.balance) || 0);
-      const colors = ['#10b981', '#0f172a', '#0284c7', '#f59e0b', '#8b5cf6', '#ec4899'];
+      const colors = appState.accounts.map((a, idx) => getAccountColor(a, idx));
 
       chartAccounts = new Chart(ctxAcc, {
         type: 'doughnut',
@@ -3129,7 +3196,7 @@ create policy "Solo el dueno actualiza su balance"
           labels: labels.length ? labels : ['Sin cuentas'],
           datasets: [{
             data: values.length && values.some(v => v > 0) ? values : [1],
-            backgroundColor: values.length && values.some(v => v > 0) ? colors.slice(0, labels.length) : ['#e2e8f0'],
+            backgroundColor: values.length && values.some(v => v > 0) ? colors : ['#e2e8f0'],
             borderWidth: 2,
             borderColor: '#ffffff'
           }]
