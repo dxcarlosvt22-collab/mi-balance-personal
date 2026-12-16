@@ -242,6 +242,10 @@
 
     <!-- Main Content -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-6 pb-24 md:pb-6 space-y-4 sm:space-y-6">
+      <div id="cards-due-banner" class="hidden bg-rose-50 border border-rose-200 text-rose-900 px-3.5 py-2.5 rounded-2xl flex items-start gap-2.5 text-xs shadow-sm">
+        <i data-lucide="bell-ring" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5"></i>
+        <div id="cards-due-banner-text" class="flex-1 leading-snug"></div>
+      </div>
 
       <!-- TAB 1: BALANCE GENERAL (RESUMEN) -->
       <section id="panel-resumen" class="tab-panel space-y-6 fade-in">
@@ -653,10 +657,17 @@
       </div>
       <form id="form-card" class="space-y-4">
         <input type="hidden" id="card-id" />
-        <div>
-          <label for="card-name" class="block text-xs font-semibold text-slate-700 mb-1">Nombre de la tarjeta</label>
-          <input id="card-name" type="text" required placeholder="Ej. Visa BCP, Mastercard Interbank"
-            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-2">
+            <label for="card-name" class="block text-xs font-semibold text-slate-700 mb-1">Nombre de la tarjeta</label>
+            <input id="card-name" type="text" required placeholder="Ej. Visa BCP, Falabella"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+          </div>
+          <div>
+            <label for="card-pay-day" class="block text-xs font-semibold text-slate-700 mb-1">Día pago</label>
+            <input id="card-pay-day" type="number" min="1" max="31" placeholder="Ej. 15"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+          </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -2018,6 +2029,8 @@ create policy "Solo el dueno actualiza su balance"
       const limit = parseFloat(document.getElementById('card-limit').value) || 0;
       const used = parseFloat(document.getElementById('card-used').value) || 0;
       const color = document.getElementById('card-color').value || ACCOUNT_COLOR_PALETTE[0];
+      const payDayRaw = parseInt(document.getElementById('card-pay-day').value, 10);
+      const payDay = (!isNaN(payDayRaw) && payDayRaw >= 1 && payDayRaw <= 31) ? payDayRaw : null;
 
       if (id) {
         const card = appState.creditCards.find(c => c.id === id);
@@ -2026,6 +2039,7 @@ create policy "Solo el dueno actualiza su balance"
           card.limit = limit;
           card.used = used;
           card.color = color;
+          card.payDay = payDay;
           card.updatedAt = todayISO();
           showToast('Tarjeta actualizada');
         }
@@ -2036,6 +2050,7 @@ create policy "Solo el dueno actualiza su balance"
           limit,
           used,
           color,
+          payDay,
           updatedAt: todayISO()
         });
         showToast('Tarjeta de crédito agregada');
@@ -2639,7 +2654,46 @@ create policy "Solo el dueno actualiza su balance"
       renderCreditCards();
     }
 
+    function getDaysUntilPayDay(payDay) {
+      if (!payDay || payDay < 1 || payDay > 31) return null;
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const daysInThisMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      const targetThisMonth = new Date(now.getFullYear(), now.getMonth(), Math.min(payDay, daysInThisMonth));
+      if (targetThisMonth >= today) {
+        return Math.round((targetThisMonth - today) / 86400000);
+      }
+      const nextMonthYear = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
+      const nextMonthIdx = (now.getMonth() + 1) % 12;
+      const daysInNextMonth = new Date(nextMonthYear, nextMonthIdx + 1, 0).getDate();
+      const targetNextMonth = new Date(nextMonthYear, nextMonthIdx, Math.min(payDay, daysInNextMonth));
+      return Math.round((targetNextMonth - today) / 86400000);
+    }
+
+    function renderDueCardsBanner() {
+      const banner = document.getElementById('cards-due-banner');
+      const textEl = document.getElementById('cards-due-banner-text');
+      if (!banner || !textEl || !appState) return;
+      const urgent = (appState.creditCards || []).map(c => ({
+        card: c,
+        used: Number(c.used) || 0,
+        days: getDaysUntilPayDay(c.payDay)
+      })).filter(x => x.used > 0 && x.days !== null && x.days <= 3);
+
+      if (urgent.length === 0) {
+        banner.classList.add('hidden');
+        return;
+      }
+      textEl.innerHTML = urgent.map(x => {
+        const dayStr = String(x.card.payDay).padStart(2, '0');
+        const when = x.days === 0 ? 'vence hoy' : x.days === 1 ? 'vence mañana' : `vence en ${x.days} días`;
+        return `<span class="block"><strong>${escapeHtml(x.card.name)}</strong> ${when} (día ${dayStr}) — Por pagar: <strong>${formatMoney(x.used)}</strong></span>`;
+      }).join('');
+      banner.classList.remove('hidden');
+    }
+
     function renderCreditCards() {
+      renderDueCardsBanner();
       const grid = document.getElementById('cards-grid');
       if (!grid) return;
       const cards = appState.creditCards || [];
@@ -2661,6 +2715,18 @@ create policy "Solo el dueno actualiza su balance"
         const barWidth = Math.min(100, Math.max(0, pct)).toFixed(1);
         const barColor = pct >= 85 ? 'bg-rose-600' : isHigh ? 'bg-amber-500' : 'bg-emerald-500';
         const cardColor = getAccountColor(card, idx);
+        const daysLeft = getDaysUntilPayDay(card.payDay);
+        let payDayBadge = '';
+        if (card.payDay && card.payDay >= 1 && card.payDay <= 31) {
+          const dd = String(card.payDay).padStart(2, '0');
+          const dayStyle = (used > 0 && daysLeft !== null && daysLeft <= 3)
+            ? 'bg-rose-100 text-rose-700 font-bold'
+            : (used > 0 && daysLeft !== null && daysLeft <= 7)
+              ? 'bg-amber-100 text-amber-800 font-bold'
+              : 'bg-slate-100 text-slate-700 font-semibold';
+          const dayTitle = daysLeft === 0 ? 'Vence hoy' : daysLeft === 1 ? 'Falta 1 día para el pago' : `Faltan ${daysLeft} días para el pago`;
+          payDayBadge = `<span title="${dayTitle}" class="px-2 py-0.5 text-[10px] sm:text-[11px] rounded-full ${dayStyle}">${dd}</span>`;
+        }
         const alertBadge = isHigh
           ? `<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-100 text-rose-700 flex items-center gap-1"><i data-lucide="alert-triangle" class="w-3 h-3"></i>Uso ${pct.toFixed(0)}% (&gt;50%)</span>`
           : `<span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-slate-100 text-slate-600">Uso ${pct.toFixed(0)}%</span>`;
@@ -2669,7 +2735,10 @@ create policy "Solo el dueno actualiza su balance"
           <div class="bg-white p-3 sm:p-5 rounded-2xl border ${isHigh ? 'border-rose-300 ring-1 ring-rose-100' : 'border-slate-200'} shadow-sm flex flex-col justify-between gap-2.5 sm:gap-4 min-w-0" style="border-top: 10px solid ${cardColor};">
             <div class="min-w-0">
               <div class="flex items-center justify-between gap-1 mb-1.5 sm:mb-2 flex-wrap">
-                <span class="px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded-full bg-slate-900 text-white">TC</span>
+                <div class="flex items-center gap-1">
+                  <span class="px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded-full bg-slate-900 text-white">TC</span>
+                  ${payDayBadge}
+                </div>
                 ${alertBadge}
               </div>
               <h3 class="text-sm sm:text-base font-bold text-slate-900 truncate">${escapeHtml(card.name)}</h3>
@@ -2711,6 +2780,7 @@ create policy "Solo el dueno actualiza su balance"
           document.getElementById('card-name').value = card.name;
           document.getElementById('card-limit').value = card.limit;
           document.getElementById('card-used').value = card.used;
+          document.getElementById('card-pay-day').value = card.payDay || '';
           const cardIdx = (appState.creditCards || []).indexOf(card);
           renderColorPicker('card-color-picker', 'card-color', getAccountColor(card, cardIdx >= 0 ? cardIdx : 0));
           openModal('modal-card');
