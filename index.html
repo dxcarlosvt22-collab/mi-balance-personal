@@ -686,9 +686,17 @@
           <select id="tr-to" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white"></select>
         </div>
         <div>
-          <label for="tr-amount" class="block text-xs font-semibold text-slate-700 mb-1">Monto a transferir</label>
+          <label for="tr-amount" class="block text-xs font-semibold text-slate-700 mb-1">Monto a transferir / cargar</label>
           <input id="tr-amount" type="number" step="0.01" min="0.01" required placeholder="0.00"
             class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div id="tr-fee-wrap" class="hidden bg-violet-50/70 border border-violet-200 rounded-xl p-3 space-y-2">
+          <div>
+            <label for="tr-fee" class="block text-xs font-semibold text-slate-800 mb-1">Comisión descontada (ej. Prexpe)</label>
+            <input id="tr-fee" type="number" step="0.01" min="0" value="0" placeholder="7.50"
+              class="w-full px-3 py-1.5 rounded-lg border border-violet-300 text-sm bg-white" />
+          </div>
+          <p id="tr-fee-preview" class="text-[11px] text-slate-600"></p>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" data-close-modal="modal-transfer" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
@@ -1461,6 +1469,10 @@ create policy "Solo el dueno actualiza su balance"
       if (id === 'modal-transfer' || id === 'modal-movement') {
         populateAccountSelects();
       }
+      if (id === 'modal-transfer') {
+        document.getElementById('tr-fee').value = '0';
+        updateTransferFeePreview();
+      }
       if (id === 'modal-movement') {
         populateCategorySelect();
       }
@@ -1553,18 +1565,41 @@ create policy "Solo el dueno actualiza su balance"
     });
 
     function populateAccountSelects() {
-      ['tr-from', 'tr-to'].forEach(selId => {
-        const sel = document.getElementById(selId);
-        sel.innerHTML = '';
-        appState.accounts.forEach(acc => {
+      const fromSel = document.getElementById('tr-from');
+      fromSel.innerHTML = '';
+      const grpFromAcc = document.createElement('optgroup');
+      grpFromAcc.label = 'Cuentas de Dinero';
+      appState.accounts.forEach(acc => {
+        const opt = document.createElement('option');
+        opt.value = `acc:${acc.id}`;
+        opt.textContent = `${acc.name} (${formatMoney(acc.balance)})`;
+        grpFromAcc.appendChild(opt);
+      });
+      fromSel.appendChild(grpFromAcc);
+
+      if (appState.creditCards && appState.creditCards.length > 0) {
+        const grpFromCards = document.createElement('optgroup');
+        grpFromCards.label = 'Tarjetas de Crédito (Ruleteo)';
+        appState.creditCards.forEach(card => {
+          const avail = Math.max(0, (Number(card.limit) || 0) - (Number(card.used) || 0));
           const opt = document.createElement('option');
-          opt.value = acc.id;
-          opt.textContent = `${acc.name} (${formatMoney(acc.balance)})`;
-          sel.appendChild(opt);
+          opt.value = `card:${card.id}`;
+          opt.textContent = `${card.name} (Disp: ${formatMoney(avail)})`;
+          grpFromCards.appendChild(opt);
         });
+        fromSel.appendChild(grpFromCards);
+      }
+
+      const toSel = document.getElementById('tr-to');
+      toSel.innerHTML = '';
+      appState.accounts.forEach(acc => {
+        const opt = document.createElement('option');
+        opt.value = acc.id;
+        opt.textContent = `${acc.name} (${formatMoney(acc.balance)})`;
+        toSel.appendChild(opt);
       });
       if (appState.accounts.length > 1) {
-        document.getElementById('tr-to').selectedIndex = 1;
+        toSel.selectedIndex = 1;
       }
 
       const movSel = document.getElementById('mov-account');
@@ -1648,19 +1683,101 @@ create policy "Solo el dueno actualiza su balance"
       renderAll();
     });
 
+    function updateTransferFeePreview() {
+      const fromVal = document.getElementById('tr-from').value || '';
+      const isCard = fromVal.startsWith('card:');
+      const wrap = document.getElementById('tr-fee-wrap');
+      wrap.classList.toggle('hidden', !isCard);
+      if (!isCard) return;
+
+      const amt = parseFloat(document.getElementById('tr-amount').value) || 0;
+      const fee = Math.max(0, parseFloat(document.getElementById('tr-fee').value) || 0);
+      const net = Math.max(0, amt - fee);
+      const card = (appState.creditCards || []).find(c => c.id === fromVal.slice(5));
+      const toAcc = appState.accounts.find(a => a.id === document.getElementById('tr-to').value);
+      const cardName = card ? card.name : 'tu tarjeta';
+      const toName = toAcc ? toAcc.name : 'tu cuenta';
+      document.getElementById('tr-fee-preview').textContent = amt > 0
+        ? `Se cargará ${formatMoney(amt)} a ${cardName}, llegarán ${formatMoney(net)} a ${toName} y ${formatMoney(fee)} irá como gasto al Dashboard.`
+        : 'La comisión se descontará del depósito y se registrará como gasto en el Dashboard.';
+    }
+
+    ['tr-from', 'tr-to', 'tr-amount', 'tr-fee'].forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener('input', updateTransferFeePreview);
+      el.addEventListener('change', updateTransferFeePreview);
+    });
+
     document.getElementById('form-transfer').addEventListener('submit', (e) => {
       e.preventDefault();
-      const fromId = document.getElementById('tr-from').value;
+      const fromVal = document.getElementById('tr-from').value;
       const toId = document.getElementById('tr-to').value;
       const amount = parseFloat(document.getElementById('tr-amount').value);
+      if (isNaN(amount) || amount <= 0) return;
 
+      if (fromVal.startsWith('card:')) {
+        const card = (appState.creditCards || []).find(c => c.id === fromVal.slice(5));
+        const toAcc = appState.accounts.find(a => a.id === toId);
+        if (!card || !toAcc) return;
+
+        const fee = Math.max(0, parseFloat(document.getElementById('tr-fee').value) || 0);
+        const netReceived = Number((amount - fee).toFixed(2));
+        if (netReceived <= 0) {
+          showToast('La comisión no puede ser mayor o igual al monto', 'error');
+          return;
+        }
+        const avail = Math.max(0, (Number(card.limit) || 0) - (Number(card.used) || 0));
+        if (amount > avail) {
+          showToast('Línea disponible insuficiente en la tarjeta', 'error');
+          return;
+        }
+
+        card.used = Number(((Number(card.used) || 0) + amount).toFixed(2));
+        card.updatedAt = todayISO();
+        toAcc.balance = Number((toAcc.balance + netReceived).toFixed(2));
+        toAcc.updatedAt = todayISO();
+
+        appState.movements.unshift({
+          id: uid(),
+          date: todayISO(),
+          type: 'ruleteo',
+          category: 'Ruleteo / Efectivizar',
+          description: `Ruleteo: ${card.name} → ${toAcc.name}`,
+          accountName: `${card.name} → ${toAcc.name}`,
+          creditCardId: card.id,
+          toAccountId: toAcc.id,
+          amount: netReceived
+        });
+
+        if (fee > 0.009) {
+          appState.movements.unshift({
+            id: uid(),
+            date: todayISO(),
+            type: 'gasto',
+            category: 'Comisiones / Ruleteo',
+            description: `Comisión ruleteo — ${card.name} → ${toAcc.name}`,
+            accountName: card.name,
+            creditCardId: card.id,
+            amount: Number(fee.toFixed(2))
+          });
+        }
+
+        saveUserData();
+        closeModal('modal-transfer');
+        document.getElementById('form-transfer').reset();
+        showToast('Ruleteo registrado');
+        renderAll();
+        return;
+      }
+
+      const fromId = fromVal.startsWith('acc:') ? fromVal.slice(4) : fromVal;
       if (fromId === toId) {
         showToast('Elige dos cuentas diferentes', 'error');
         return;
       }
       const fromAcc = appState.accounts.find(a => a.id === fromId);
       const toAcc = appState.accounts.find(a => a.id === toId);
-      if (!fromAcc || !toAcc || amount <= 0) return;
+      if (!fromAcc || !toAcc) return;
 
       if (fromAcc.balance < amount) {
         showToast('Saldo insuficiente en la cuenta origen', 'error');
@@ -2105,6 +2222,12 @@ create policy "Solo el dueno actualiza su balance"
           if (fromAcc) { fromAcc.balance += amt; fromAcc.updatedAt = todayISO(); }
           if (toAcc) { toAcc.balance -= amt; toAcc.updatedAt = todayISO(); }
         }
+      } else if (m.type === 'ruleteo') {
+        const parts = (m.accountName || '').split('→').map(s => s.trim());
+        const card = (appState.creditCards || []).find(c => c.id === m.creditCardId || c.name === parts[0]);
+        const toAcc = appState.accounts.find(a => a.id === m.toAccountId || a.name === parts[1]);
+        if (card) { card.used = Math.max(0, (Number(card.used) || 0) - amt); card.updatedAt = todayISO(); }
+        if (toAcc) { toAcc.balance -= amt; toAcc.updatedAt = todayISO(); }
       } else if (m.type === 'prestamo' || m.type === 'pago_deuda') {
         const acc = appState.accounts.find(a => a.name === m.accountName);
         if (acc) { acc.balance += amt; acc.updatedAt = todayISO(); }
@@ -2679,7 +2802,9 @@ create policy "Solo el dueno actualiza su balance"
                 ? 'bg-amber-50 text-amber-700'
                 : m.type === 'pago_deuda'
                   ? 'bg-indigo-50 text-indigo-700'
-                  : 'bg-slate-100 text-slate-700';
+                  : m.type === 'ruleteo'
+                    ? 'bg-violet-50 text-violet-700'
+                    : 'bg-slate-100 text-slate-700';
         const typeLabel = m.type === 'pago_tarjeta' ? 'pago tc' : m.type === 'prestamo' ? 'préstamo' : m.type === 'pago_deuda' ? 'pago deuda' : m.type;
         const sign = m.type === 'ingreso' ? '+' : m.type === 'gasto' ? '-' : '';
         const amtColor = m.type === 'ingreso' ? 'text-emerald-700' : m.type === 'gasto' ? 'text-rose-700' : 'text-slate-800';
