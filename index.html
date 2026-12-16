@@ -659,7 +659,7 @@
           <label for="pay-card-new-used" class="block text-xs font-semibold text-slate-700 mb-1">Nueva deuda utilizada según tu banco (opcional)</label>
           <input id="pay-card-new-used" type="number" step="0.01" min="0" placeholder="Ej: 0.00 (si pagaste todo) o saldo pendiente"
             class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
-          <p class="text-[11px] text-slate-500 mt-1">Si hubo intereses o seguro de desgravamen, pon cuánto queda de deuda en tu banco: la diferencia irá como gasto al Dashboard.</p>
+          <p class="text-[11px] text-slate-500 mt-1">Si hubo intereses, seguro de desgravamen o ITF cargado a la tarjeta, pon la nueva deuda del banco: la diferencia irá como gasto en la tarjeta sin alterar el monto salido de tu cuenta.</p>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" data-close-modal="modal-pay-card" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
@@ -1831,39 +1831,39 @@ create policy "Solo el dueno actualiza su balance"
           showToast('Saldo insuficiente en la cuenta seleccionada', 'error');
           return;
         }
-        const capitalPaid = Math.max(0, currentUsed - newUsed);
-        const extraCharges = Math.max(0, amount - capitalPaid);
+        const expectedUsed = Math.max(0, currentUsed - amount);
+        const cardExtraCharge = Number((newUsed - expectedUsed).toFixed(2));
 
         acc.balance -= amount;
         acc.updatedAt = todayISO();
         card.used = newUsed;
         card.updatedAt = todayISO();
 
-        if (capitalPaid > 0) {
-          appState.movements.unshift({
-            id: uid(),
-            date: todayISO(),
-            type: 'pago_tarjeta',
-            category: 'Pago de tarjeta',
-            description: `Pago capital ${card.name}`,
-            accountName: `${acc.name} → ${card.name}`,
-            amount: Number(capitalPaid.toFixed(2))
-          });
-        }
-        if (extraCharges > 0.009) {
+        appState.movements.unshift({
+          id: uid(),
+          date: todayISO(),
+          type: 'pago_tarjeta',
+          category: 'Pago de tarjeta',
+          description: `Pago de tarjeta ${card.name}`,
+          accountName: `${acc.name} → ${card.name}`,
+          amount: Number(amount.toFixed(2))
+        });
+
+        if (cardExtraCharge > 0.009) {
           appState.movements.unshift({
             id: uid(),
             date: todayISO(),
             type: 'gasto',
             category: 'Intereses / Seguros',
-            description: `Intereses / desgravamen — ${card.name}`,
-            accountName: acc.name,
-            amount: Number(extraCharges.toFixed(2))
+            description: `Intereses / desgravamen / ITF — ${card.name}`,
+            accountName: card.name,
+            creditCardId: card.id,
+            amount: cardExtraCharge
           });
         }
         saveUserData();
         closeModal('modal-pay-card');
-        showToast(extraCharges > 0.009 ? 'Pago registrado (capital + intereses/seguro)' : 'Pago de tarjeta registrado');
+        showToast(cardExtraCharge > 0.009 ? 'Pago registrado (incluye cargo extra en TC)' : 'Pago de tarjeta registrado');
         renderAll();
         return;
       }
